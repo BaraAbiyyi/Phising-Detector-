@@ -1,404 +1,1035 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PhishGuard — Detektor Link Phishing Berbasis AI</title>
-  <meta name="description" content="Periksa apakah sebuah link aman atau phishing menggunakan model Machine Learning pada 49 fitur URL string tanpa membuka situs target.">
+  <title>LinkGuard — Pemeriksa Keamanan Link Phishing</title>
+  <meta name="description"
+    content="Periksa apakah sebuah link aman atau jebakan phishing sebelum mengkliknya. Analisis instan pada 49 sinyal teks URL tanpa pernah membuka situs tujuan.">
+  <link rel="icon" type="image/png" href="/static/logo-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=20261206-18">
 </head>
-<body>
 
-  <!-- Site Header -->
+<body>
+  <a href="#scanner" class="skip-link">Langsung ke pemeriksa link</a>
+
   <header class="site-header">
-    <div class="container header-container">
-      <a href="/" class="brand-logo">
-        <div class="brand-icon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            <polyline points="9 12 11 14 15 10"/>
-          </svg>
-        </div>
-        <div>
-          <span class="brand-name">PhishGuard</span>
-          <span class="brand-badge">ML v1</span>
-        </div>
+    <div class="container header-inner">
+      <a href="/" class="brand-logo" aria-label="LinkGuard Beranda">
+        <img src="/static/logo-icon.png" alt="" width="34" height="34" class="brand-logo-img" decoding="async">
+        <span class="brand-text">
+          <span class="brand-name"><span class="brand-link">Link</span><span class="brand-guard">Guard</span></span>
+        </span>
       </a>
 
-      <nav>
+      <nav class="primary-nav" id="primaryNav" aria-label="Navigasi utama">
         <ul class="nav-links">
           <li><a href="#scanner">Cek Link</a></li>
-          <li><a href="#modus">Kasus Indonesia</a></li>
-          <li><a href="#diagnostik">Pilar Deteksi</a></li>
-          <li><a href="#tentang">Tentang Sistem</a></li>
+          <li><a href="/modus">Modus Penipuan</a></li>
+          <li><a href="#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/tentang-kami">Tentang Kami</a></li>
         </ul>
       </nav>
 
-      <div class="model-status-pill">
-        <span class="status-dot"></span>
-        <span id="headerVersionText">Model v1.0.0 Online</span>
+      <div class="header-actions">
+        <div class="system-status" id="systemStatus" aria-live="polite">
+          <span class="status-indicator" id="statusIndicator" aria-hidden="true"></span>
+          <span id="headerVersionText">Sistem Aktif · v1.0.0</span>
+        </div>
+
+        <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileNav"
+          aria-label="Buka menu navigasi">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
       </div>
     </div>
+
+    <nav class="mobile-nav" id="mobileNav" aria-label="Navigasi mobile" hidden>
+      <div class="container">
+        <ul class="mobile-nav-links">
+          <li><a href="#scanner">Cek Link</a></li>
+          <li><a href="/modus">Modus Penipuan</a></li>
+          <li><a href="#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/tentang-kami">Tentang Kami</a></li>
+        </ul>
+      </div>
+    </nav>
   </header>
 
-  <!-- Main Content -->
   <main>
-
-    <!-- Top Interactive Scanner Area -->
-    <section class="scanner-section" id="scanner">
+    <!-- Primary Workspace: URL Scanner & Live Diagnostic Result -->
+    <section class="scanner-section" id="scanner" aria-labelledby="scannerHeading">
       <div class="container">
-        <div class="scanner-hero-wrapper">
-          <div class="scanner-tagline">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="16" x2="12" y2="12"/>
-              <line x1="12" y1="8" x2="12.01" y2="8"/>
-            </svg>
-            Detektor Cepat & Aman (Zero-SSRF)
+        <div class="scanner-workspace">
+          <div class="scanner-intro">
+            <h1 class="scanner-title" id="scannerHeading">Cek <span class="scanner-title-accent">Keamanan Link</span>
+              Sebelum Anda Klik</h1>
+            <p class="scanner-lead">
+              Dapat link mencurigakan dari WhatsApp, SMS, atau email? Tempel di sini untuk cek apakah link tersebut aman
+              atau penipuan. Cepat, gratis, dan tanpa perlu membukanya.
+            </p>
           </div>
 
-          <h1 class="scanner-title">Periksa Keamanan Link Sebelum Anda Mengkliknya</h1>
-          <p class="scanner-desc">
-            Sistem menganalisis 49 fitur <em>lexical</em>, struktur domain, dan kemiripan merek secara <em>real-time</em> menggunakan model machine learning. Sistem tidak membuka atau mengunduh isi halaman web target.
-          </p>
-
-          <!-- Input Form -->
-          <form class="scanner-form" id="scanForm">
-            <div class="input-icon-wrap">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-              </svg>
-            </div>
-            <input 
-              type="text" 
-              id="urlInput" 
-              class="url-input" 
-              placeholder="Tempel URL di sini... (contoh: http://bca-verifikasi-akun.xyz/login)" 
-              autocomplete="off" 
-              required
-            >
-            <button type="submit" class="btn-scan" id="btnScan">
-              <span id="btnText">Periksa Link</span>
-              <span id="btnSpinner" class="spinner" style="display:none; width:18px; height:18px; border-width:2px; margin:0;"></span>
-            </button>
-          </form>
-
-          <!-- Example Chips -->
-          <div class="example-chips-wrap">
-            <span class="example-chips-label">Contoh Cepat:</span>
-            <button type="button" class="example-chip" data-url="https://bankmandiri.co.id/personal">
-              <span class="chip-tag-safe">Aman</span> bankmandiri.co.id
-            </button>
-            <button type="button" class="example-chip" data-url="http://paypal.com.verification-security-update.xyz/login?token=98472">
-              <span class="chip-tag-phish">Waspada</span> paypal.com.verification...
-            </button>
-            <button type="button" class="example-chip" data-url="http://klikbca-login.bank-secure.id/masuk">
-              <span class="chip-tag-phish">Phishing Indo</span> bca-login.bank-secure.id
-            </button>
-          </div>
-
-          <!-- Loading Box -->
-          <div class="loading-box" id="loadingBox">
-            <div class="spinner"></div>
-            <p style="font-weight:600; color:var(--accent);">Mengekstrak 49 Fitur & Menjalankan Model...</p>
-            <p style="font-size:13px; color:var(--text-secondary); margin-top:4px;">Memeriksa struktur host, entropi karakter, dan kemiripan merek.</p>
-          </div>
-
-          <!-- Error Alert Box -->
-          <div class="error-box" id="errorBox">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="8" x2="12" y2="12"/>
-              <line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
-            <span id="errorMessage">URL tidak valid.</span>
-          </div>
-
-          <!-- Result Container -->
-          <div class="result-container" id="resultContainer">
-            <div class="result-card">
-              <!-- Result Header -->
-              <div class="result-header" id="resultHeader">
-                <div class="result-status-wrap">
-                  <div class="result-icon-badge" id="resultIcon"></div>
-                  <div class="result-title-group">
-                    <h3 id="resultTitle">RISIKO RENDAH (TERLIHAT AMAN)</h3>
-                    <p id="resultSubtitle">Analisis diagnostik selesai.</p>
-                  </div>
-                </div>
-                <div class="result-score-badge">
-                  <div class="score-number" id="resultScore">0.0%</div>
-                  <div class="score-caption" id="resultScoreCaption">Probabilitas Phishing</div>
-                </div>
+          <!-- Unified Scanner Card -->
+          <div class="scanner-card">
+            <form class="scanner-form-wrap" id="scanForm" novalidate>
+              <div class="field-meta-row">
+                <label for="urlInput" class="field-label">Masukkan link yang ingin anda cek</label>
               </div>
 
-              <!-- Result Body -->
-              <div class="result-body">
-                <!-- Strict Plaintext Display (NEVER A CLICKABLE LINK) -->
-                <div class="inspected-url-box">
-                  <div class="url-box-label">
-                    <span>Tautan yang Diperiksa (Teks Biasa)</span>
-                    <span class="non-clickable-notice">🔒 Non-Clickable untuk Keamanan</span>
-                  </div>
-                  <div class="inspected-url-text" id="resultUrl"></div>
-                </div>
-
-                <!-- Reasons -->
-                <div class="reasons-section">
-                  <div class="reasons-title">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"/>
-                      <line x1="12" y1="16" x2="12" y2="12"/>
-                      <line x1="12" y1="8" x2="12.01" y2="8"/>
+              <div class="scanner-input-row">
+                <div class="scanner-input-shell" id="inputShell">
+                  <span class="input-leading-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                     </svg>
-                    Faktor Alasan & Temuan Diagnostik:
+                  </span>
+
+                  <input type="url" id="urlInput" name="url" class="url-input"
+                    placeholder="Tempel tautan di sini (mis. https://klikbca.com)" autocomplete="off"
+                    autocapitalize="off" spellcheck="false" maxlength="2200" aria-describedby="urlCharMeta" required>
+
+                  <div class="input-inline-tools">
+                    <button type="button" class="btn-inline-tool" id="btnPaste" title="Tempel tautan dari clipboard">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                      </svg>
+                      <span>Tempel</span>
+                    </button>
+
+                    <button type="button" class="btn-inline-tool btn-clear" id="btnClear" aria-label="Hapus tautan"
+                      title="Hapus teks" hidden>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                      <span>Hapus</span>
+                    </button>
                   </div>
-                  <ul class="reasons-list" id="reasonsList"></ul>
                 </div>
 
-                <!-- Disclaimer -->
-                <div class="disclaimer-box">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0; margin-top:2px;">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                    <line x1="12" y1="9" x2="12" y2="13"/>
-                    <line x1="12" y1="17" x2="12.01" y2="17"/>
-                  </svg>
-                  <div>
-                    <strong style="color:var(--accent);">Disclaimer Keamanan:</strong>
-                    <span id="resultDisclaimer">Hasil ini merupakan perkiraan probabilitas model ML dan bukan jaminan mutlak.</span>
-                    <span id="modelVersionPill" style="display:inline-block; margin-left:8px; font-family:var(--font-mono); font-size:11px; color:var(--text-tertiary-alt);">Versi Model: 1.0.0</span>
-                  </div>
-                </div>
+                <button type="submit" class="btn-scan" id="btnScan">
+                  <span class="btn-scan-label" id="btnText">Periksa Link</span>
+                  <span class="btn-scan-spinner" id="btnSpinner" aria-hidden="true" hidden></span>
+                </button>
               </div>
+            </form>
+          </div>
+
+          <!-- Verified Quick Sample Chips -->
+          <div class="samples-bar" aria-label="Contoh tautan untuk uji cepat">
+            <span class="samples-label">Uji cepat:</span>
+            <div class="samples-list">
+              <button type="button" class="sample-chip" data-url="https://www.klikbca.com/">
+                <span class="chip-dot dot-safe" aria-hidden="true"></span>
+                <span class="chip-kind">Aman</span>
+                <span class="chip-url">klikbca.com</span>
+              </button>
+              <button type="button" class="sample-chip" data-url="https://promo.tokopedia.com/diskon">
+                <span class="chip-dot dot-warn" aria-hidden="true"></span>
+                <span class="chip-kind">Waspada</span>
+                <span class="chip-url">promo.tokopedia.com/diskon</span>
+              </button>
+              <button type="button" class="sample-chip" data-url="http://klikbca-login.bank-secure.id/masuk">
+                <span class="chip-dot dot-danger" aria-hidden="true"></span>
+                <span class="chip-kind">Phishing</span>
+                <span class="chip-url">klikbca-login.bank-secure.id</span>
+              </button>
             </div>
           </div>
 
+          <!-- Inline Validation & API Error Alert (Strictly hidden by default) -->
+          <div class="error-box" id="errorBox" role="alert" hidden>
+            <span class="error-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </span>
+            <div class="error-content">
+              <p class="error-title" id="errorTitle">Pemeriksaan tidak dapat dijalankan</p>
+              <p class="error-message" id="errorMessage"></p>
+            </div>
+          </div>
+
+          <!-- Skeleton Loading State (Shown only when response > 120ms) -->
+          <div class="loading-skeleton" id="loadingBox" aria-live="polite" aria-busy="true" hidden>
+            <div class="skeleton-header">
+              <div class="skeleton-bar skeleton-title"></div>
+              <div class="skeleton-bar skeleton-score"></div>
+            </div>
+            <div class="skeleton-body">
+              <div class="skeleton-bar skeleton-line-lg"></div>
+              <div class="skeleton-bar skeleton-line-md"></div>
+              <div class="skeleton-bar skeleton-line-sm"></div>
+            </div>
+            <p class="skeleton-caption">Mengekstrak 49 sinyal teks URL dan menghitung skor risiko...</p>
+          </div>
+
+          <!-- Live Diagnostic Result Panel -->
+          <section class="result-panel" id="resultContainer" aria-live="polite" aria-label="Hasil pemeriksaan tautan"
+            hidden>
+            <!-- Zone A: Verdict & Calibrated Risk Meter -->
+            <div class="result-verdict" id="resultHeader">
+              <div class="verdict-top">
+                <div class="verdict-identity">
+                  <div class="verdict-icon" id="resultIcon" aria-hidden="true"></div>
+                  <div class="verdict-copy">
+                    <div class="verdict-badge-row">
+                      <span class="verdict-pill" id="resultRiskBadge">Risiko Rendah</span>
+                      <span class="verdict-latency" id="resultLatency"></span>
+                    </div>
+                    <h2 class="verdict-title" id="resultTitle">Pola alamat terlihat wajar</h2>
+                    <p class="verdict-subtitle" id="resultSubtitle">Analisis selesai.</p>
+                  </div>
+                </div>
+
+                <div class="verdict-score-block">
+                  <div class="score-value" id="resultScore">0,0%</div>
+                  <div class="score-caption" id="resultScoreCaption">Skor indikasi phishing</div>
+                </div>
+              </div>
+
+              <!-- Calibrated Threshold Scale -->
+              <div class="risk-meter" aria-label="Skala ambang risiko">
+                <div class="risk-meter-track">
+                  <div class="risk-zone zone-low" style="width: 35%"></div>
+                  <div class="risk-zone zone-medium" style="width: 35%"></div>
+                  <div class="risk-zone zone-high" style="width: 30%"></div>
+                  <div class="risk-marker" id="riskMarker" style="left: 0%">
+                    <span class="risk-marker-dot" aria-hidden="true"></span>
+                  </div>
+                </div>
+                <div class="risk-meter-legend">
+                  <span class="legend-item legend-low">Rendah &lt; 35%</span>
+                  <span class="legend-item legend-medium">Sedang 35%–70%</span>
+                  <span class="legend-item legend-high">Tinggi ≥ 70%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Zone B: Strict Plaintext URL + Visual URL Anatomy Dissection -->
+            <div class="result-zone result-url-zone">
+              <div class="zone-header-row">
+                <h3 class="zone-heading">Tautan yang diperiksa</h3>
+                <div class="url-zone-meta">
+                  <span class="non-clickable-tag">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    <span>Teks biasa · Tidak dapat diklik</span>
+                  </span>
+                  <button type="button" class="btn-copy-url" id="btnCopyUrl">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    <span id="copyUrlLabel">Salin teks</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- STRICT RULE: Plaintext display only. Never wrap in <a>. -->
+              <div class="inspected-url-text" id="resultUrl"></div>
+
+              <!-- Client-side Structural Anatomy Dissection (Zero Network Calls) -->
+              <div class="anatomy-block" id="urlAnatomyBlock">
+                <div class="anatomy-header">
+                  <span class="anatomy-title">Bedah anatomi alamat</span>
+                  <span class="anatomy-sub">Perhatikan kolom <strong>Domain tujuan asli</strong> — ke sanalah browser
+                    sebenarnya mengarah.</span>
+                </div>
+                <div class="anatomy-grid" id="urlAnatomyGrid"></div>
+                <p class="anatomy-alert" id="urlAnatomyAlert" hidden></p>
+              </div>
+            </div>
+
+            <!-- Zone C: Diagnostic Reasons + Tailored Safety Actions -->
+            <div class="result-zone result-details-grid">
+              <div class="detail-col">
+                <h3 class="zone-heading">Alasan penilaian model</h3>
+                <p class="zone-intro">Sinyal terkuat yang mendorong skor pada tautan ini:</p>
+                <ul class="reasons-list" id="reasonsList"></ul>
+              </div>
+
+              <div class="detail-col">
+                <h3 class="zone-heading" id="actionsHeading">Langkah yang disarankan</h3>
+                <p class="zone-intro" id="actionsIntro">Tindakan aman berdasarkan tingkat risiko di atas:</p>
+                <ol class="action-steps-list" id="actionStepsList"></ol>
+              </div>
+            </div>
+
+            <!-- Zone D: Security Disclaimer & New Check Trigger -->
+            <div class="result-footer-zone">
+              <div class="disclaimer-strip">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" class="disclaimer-icon" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+                <div class="disclaimer-copy">
+                  <strong>Catatan penting:</strong>
+                  <span id="resultDisclaimer">Hasil ini merupakan perkiraan berbasis model machine learning pada
+                    struktur URL, bukan jaminan mutlak.</span>
+                  <span class="model-version-tag" id="modelVersionPill">Versi model: 1.0.0</span>
+                </div>
+              </div>
+
+              <button type="button" class="btn-secondary-reset" id="btnCheckAnother">
+                Periksa link lain
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </section>
 
-    <!-- Section: Visual Case Comparison: Real World Modus in Indonesia -->
-    <section class="section-modus" id="modus">
+    <!-- Section 2: Cara Kerja (3-Step Visual Workflow) -->
+    <section class="section-band section-how-steps" id="cara-kerja" aria-labelledby="howStepsHeading">
       <div class="container">
-        <div class="section-title-wrap">
-          <span class="section-badge">Edukasi Keamanan Digital</span>
-          <h2 class="section-title">Modus Phishing Nyata di Indonesia</h2>
-          <p class="section-desc">
-            Pelaku penipuan sering meniru merek terpercaya dengan merekayasa subdomain atau memakai nama domain tiruan (typosquatting). Perhatikan perbedaannya:
+        <div class="how-header">
+          <h2 class="section-title" id="howStepsHeading">Cara kerjanya</h2>
+        </div>
+
+        <!-- 3-Step Visual Workflow -->
+        <div class="how-steps-flow" aria-label="Alur pemeriksaan link dalam tiga langkah">
+          <!-- Step 1 -->
+          <div class="how-step-item">
+            <div class="how-step-art" aria-hidden="true">
+              <svg viewBox="0 0 264 196" fill="none" xmlns="http://www.w3.org/2000/svg" class="how-svg-art">
+                <!-- Main browser card with crisp 2.5D bottom ledge -->
+                <rect x="44" y="18" width="176" height="164" rx="12" fill="#0b1c30" />
+                <rect x="44" y="14" width="176" height="164" rx="12" fill="#f3f7ff" stroke="#0b1c30"
+                  stroke-width="1.8" />
+                <!-- LinkGuard Shield Mark (kept per user request) -->
+                <path d="M132 29L148 35.5V47.5C148 57.5 141.2 66.2 132 69.2C122.8 66.2 116 57.5 116 47.5V35.5L132 29Z"
+                  fill="#2563eb" />
+                <path d="M127 49.5L130.8 53.3L138 45.2" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"
+                  stroke-linejoin="round" />
+                <!-- Overlapping URL Input Pill with bottom ledge -->
+                <rect x="14" y="83" width="236" height="30" rx="15" fill="#0b1c30" />
+                <rect x="14" y="79" width="236" height="30" rx="15" fill="#ffffff" stroke="#0b1c30"
+                  stroke-width="1.8" />
+                <rect x="28" y="90" width="102" height="8" rx="4" fill="#0b1c30" />
+                <circle cx="229" cy="93" r="6.5" stroke="#2563eb" stroke-width="2" />
+                <path d="M234 98L239 103" stroke="#2563eb" stroke-width="2" stroke-linecap="round" />
+                <!-- Lower content skeleton pills -->
+                <rect x="64" y="126" width="40" height="9" rx="4.5" fill="#bae0ff" />
+                <rect x="112" y="126" width="40" height="9" rx="4.5" fill="#bae0ff" />
+                <rect x="160" y="126" width="40" height="9" rx="4.5" fill="#bae0ff" />
+                <rect x="86" y="142" width="42" height="9" rx="4.5" fill="#bae0ff" />
+                <rect x="136" y="142" width="42" height="9" rx="4.5" fill="#bae0ff" />
+              </svg>
+            </div>
+            <p class="how-step-caption">
+              <span class="how-step-num">1.</span>
+              <span class="how-step-text">Tempelkan link langsung ke kolom pemeriksa</span>
+            </p>
+          </div>
+
+          <!-- Connector Arrow 1 -> 2 -->
+          <div class="how-step-arrow how-step-arrow-up" aria-hidden="true">
+            <svg viewBox="0 0 72 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="how-arrow-svg">
+              <path d="M4 29C25 29 44 21 62 9" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M51 7.5L63.5 8.5L59.5 20.5" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="how-step-item">
+            <div class="how-step-art" aria-hidden="true">
+              <svg viewBox="0 0 272 196" fill="none" xmlns="http://www.w3.org/2000/svg" class="how-svg-art">
+                <!-- Row 1: Safe check (shifted left, rounded rect rx=10 + bottom ledge) -->
+                <rect x="16" y="34" width="212" height="34" rx="10" fill="#0b1c30" />
+                <rect x="16" y="30" width="212" height="34" rx="10" fill="#ffffff" stroke="#0b1c30"
+                  stroke-width="1.8" />
+                <circle cx="35" cy="47" r="9.5" fill="#4cb963" />
+                <path d="M30.8 47.2L33.7 50.1L39.4 44" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"
+                  stroke-linejoin="round" />
+                <rect x="53" y="40" width="66" height="5.5" rx="2.75" fill="#bae0ff" />
+                <rect x="53" y="50" width="48" height="4.5" rx="2.25" fill="#d8eeff" />
+                <rect x="176" y="38" width="42" height="18" rx="9" fill="#2563eb" />
+
+                <!-- Row 2: Inspected middle row (shifted right, rounded rect rx=10 + bottom ledge) -->
+                <rect x="44" y="84" width="212" height="34" rx="10" fill="#0b1c30" />
+                <rect x="44" y="80" width="212" height="34" rx="10" fill="#ffffff" stroke="#0b1c30"
+                  stroke-width="1.8" />
+                <path d="M62 88.5L71.5 104.5H52.5L62 88.5Z" fill="#d9483b" />
+                <rect x="61" y="93.5" width="2" height="5.2" rx="1" fill="#ffffff" />
+                <circle cx="62" cy="101.2" r="1.15" fill="#ffffff" />
+                <rect x="81" y="90" width="74" height="5.5" rx="2.75" fill="#bae0ff" />
+                <rect x="81" y="100" width="54" height="4.5" rx="2.25" fill="#d8eeff" />
+                <rect x="204" y="88" width="42" height="18" rx="9" fill="#2563eb" />
+
+                <!-- Row 3: Phishing threat row (shifted left, rounded rect rx=10 + bottom ledge) -->
+                <rect x="16" y="134" width="212" height="34" rx="10" fill="#0b1c30" />
+                <rect x="16" y="130" width="212" height="34" rx="10" fill="#ffffff" stroke="#0b1c30"
+                  stroke-width="1.8" />
+                <path d="M35 138.5L44.5 154.5H25.5L35 138.5Z" fill="#d9483b" />
+                <rect x="34" y="143.5" width="2" height="5.2" rx="1" fill="#ffffff" />
+                <circle cx="35" cy="151.2" r="1.15" fill="#ffffff" />
+                <rect x="53" y="140" width="66" height="5.5" rx="2.75" fill="#bae0ff" />
+                <rect x="53" y="150" width="48" height="4.5" rx="2.25" fill="#d8eeff" />
+                <rect x="176" y="138" width="42" height="18" rx="9" fill="#2563eb" />
+
+                <!-- Magnifying Glass overlapping middle row with dual-outlined gold rim & blue capsule handle -->
+                <!-- Frosted translucent lens -->
+                <circle cx="63" cy="96" r="35" fill="#eff6ff" fill-opacity="0.46" />
+                <!-- Handle connector & outlined cobalt handle -->
+                <g transform="translate(86 124) rotate(53)">
+                  <rect x="-4" y="-3" width="12" height="7" rx="2" fill="#0b1c30" />
+                  <rect x="4" y="-6.5" width="48" height="13" rx="6.5" fill="#2563eb" stroke="#0b1c30"
+                    stroke-width="2" />
+                </g>
+                <!-- Golden-amber rim with crisp inner & outer dark navy outlines -->
+                <circle cx="63" cy="96" r="37.5" stroke="#0b1c30" stroke-width="2" />
+                <circle cx="63" cy="96" r="34.5" stroke="#fbbf24" stroke-width="4.5" />
+                <circle cx="63" cy="96" r="31.5" stroke="#0b1c30" stroke-width="1.8" />
+                <!-- Subtle glass highlight arc -->
+                <path d="M44 79C50 72 60 69 70 71" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"
+                  opacity="0.85" />
+              </svg>
+            </div>
+            <p class="how-step-caption">
+              <span class="how-step-num">2.</span>
+              <span class="how-step-text">AI akan memindai sinyal risiko &amp; pola URL</span>
+            </p>
+          </div>
+
+          <!-- Connector Arrow 2 -> 3 -->
+          <div class="how-step-arrow how-step-arrow-down" aria-hidden="true">
+            <svg viewBox="0 0 72 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="how-arrow-svg">
+              <path d="M6 11C27 11 46 17 62 29" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M60 18L63.5 30.5L51 31" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="how-step-item">
+            <div class="how-step-art" aria-hidden="true">
+              <svg viewBox="0 0 256 196" fill="none" xmlns="http://www.w3.org/2000/svg" class="how-svg-art">
+                <!-- Background analysis document with bottom ledge -->
+                <rect x="28" y="18" width="166" height="164" rx="12" fill="#0b1c30" />
+                <rect x="28" y="14" width="166" height="164" rx="12" fill="#f3f7ff" stroke="#0b1c30"
+                  stroke-width="1.8" />
+                <!-- Left skeleton content inside document -->
+                <circle cx="48" cy="40" r="8" fill="#bae0ff" />
+                <rect x="40" y="56" width="44" height="6.5" rx="3.25" fill="#bae0ff" />
+                <rect x="40" y="68" width="56" height="6" rx="3" fill="#bae0ff" />
+                <rect x="40" y="79" width="48" height="5.5" rx="2.75" fill="#cde7ff" />
+
+                <rect x="40" y="102" width="52" height="6.5" rx="3.25" fill="#bae0ff" />
+                <rect x="40" y="113" width="56" height="6" rx="3" fill="#bae0ff" />
+                <rect x="40" y="124" width="46" height="5.5" rx="2.75" fill="#cde7ff" />
+                <rect x="40" y="135" width="38" height="5.5" rx="2.75" fill="#cde7ff" />
+
+                <!-- Distinctive crisp white bottom footer bar inside sheet -->
+                <rect x="38" y="150" width="146" height="19" rx="9.5" fill="#ffffff" />
+
+                <!-- Overlapping Foreground Verdict Card with bottom ledge -->
+                <rect x="104" y="42" width="124" height="114" rx="11" fill="#0b1c30" />
+                <rect x="104" y="38" width="124" height="114" rx="11" fill="#ffffff" stroke="#0b1c30"
+                  stroke-width="1.8" />
+                <!-- Green check badge -->
+                <circle cx="166" cy="68" r="13.5" fill="#4cb963" />
+                <path d="M160 68.3L164 72.3L172.2 63.6" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"
+                  stroke-linejoin="round" />
+                <!-- Centered verdict summary lines -->
+                <rect x="122" y="92" width="88" height="5.5" rx="2.75" fill="#bae0ff" />
+                <rect x="134" y="103" width="64" height="5" rx="2.5" fill="#cde7ff" />
+                <rect x="130" y="113" width="72" height="5" rx="2.5" fill="#bae0ff" />
+                <!-- Bottom dual action pills -->
+                <rect x="122" y="128" width="40" height="13" rx="6.5" fill="#bae0ff" />
+                <rect x="169" y="128" width="42" height="13" rx="6.5" fill="#2563eb" />
+              </svg>
+            </div>
+            <p class="how-step-caption">
+              <span class="how-step-num">3.</span>
+              <span class="how-step-text">Dapatkan skor risiko beserta langkah berikutnya</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Bagaimana Cara LinkGuard Bekerja? -->
+    <section class="section-band section-how" id="mekanisme-analisis" aria-labelledby="howHeading">
+      <div class="container">
+        <div class="how-header">
+          <h2 class="section-title" id="howHeading">Bagaimana linkGuard mendeteksi link phising?</h2>
+          <p class="how-subtitle">
+            LinkGuard membaca struktur dan pola link secara langsung tanpa membuka situs tujuannya.
           </p>
         </div>
 
-        <div class="cases-grid">
-          <!-- Case 1 -->
-          <div class="case-card">
-            <div>
-              <div class="case-category">Perbankan Digital</div>
-              <h4>Modus Pembaruan Akun Bank</h4>
-              <div class="comparison-box">
-                <div class="comp-item safe">
-                  <span class="comp-label">✓ Resmi (Asli)</span>
-                  https://www.klikbca.com/
-                </div>
-                <div class="comp-item phish">
-                  <span class="comp-label">✕ Jebakan Phishing</span>
-                  http://klikbca-login.bank-secure.id/
-                </div>
-              </div>
-            </div>
-            <p class="case-note">
-              <strong>Ciri:</strong> Nama bank disematkan sebagai kata kunci pada domain baru yang tidak terdaftar atas nama bank.
+        <div class="how-cards-row">
+          <article class="how-ref-card">
+            <h3>Mengenali susunan link yang tidak wajar</h3>
+            <p>
+              Mengecek apakah alamat link terlalu panjang, penuh dengan angka, atau memakai banyak tanda hubung dan
+              titik yang biasanya dibuat oleh penipu.
             </p>
-          </div>
+          </article>
 
-          <!-- Case 2 -->
-          <div class="case-card">
-            <div>
-              <div class="case-category">Dompet Digital / E-Wallet</div>
-              <h4>Modus Klaim Saldo & Hadiah</h4>
-              <div class="comparison-box">
-                <div class="comp-item safe">
-                  <span class="comp-label">✓ Resmi (Asli)</span>
-                  https://www.dana.id/
-                </div>
-                <div class="comp-item phish">
-                  <span class="comp-label">✕ Jebakan Phishing</span>
-                  http://dana-id.klaim-saldo.xyz/bayar
-                </div>
-              </div>
-            </div>
-            <p class="case-note">
-              <strong>Ciri:</strong> Memakai TLD murah (.xyz/.top) dan kata iming-iming hadiah atau saldo darurat.
+          <article class="how-ref-card">
+            <h3>Mendeteksi tiruan merek terkenal</h3>
+            <p>
+              Mengecek apakah ada nama yang sengaja dibuat mirip dengan merek populer seperti BCA, BRI, DANA,
+              Shopee dan JNE untuk mengelabui Anda.
             </p>
-          </div>
+          </article>
 
-          <!-- Case 3 -->
-          <div class="case-card">
-            <div>
-              <div class="case-category">Jasa Ekspedisi / Kurir</div>
-              <h4>Modus Lacak Paket Tertahan</h4>
-              <div class="comparison-box">
-                <div class="comp-item safe">
-                  <span class="comp-label">✓ Resmi (Asli)</span>
-                  https://www.jne.co.id/
-                </div>
-                <div class="comp-item phish">
-                  <span class="comp-label">✕ Jebakan Phishing</span>
-                  http://lacak-paket-jne.tracking-resikirim.com/
-                </div>
-              </div>
-            </div>
-            <p class="case-note">
-              <strong>Ciri:</strong> Menggiring korban untuk memasukkan nomor telepon dan kode OTP SMS.
+          <article class="how-ref-card">
+            <h3>Mengecek jalur &amp; tujuan asli</h3>
+            <p>
+              Mengecek penggunaan jalur aman HTTPS, alamat IP mentah, hingga layanan pemendek link yang menyembunyikan
+              situs tujuan sebenarnya.
             </p>
-          </div>
+          </article>
 
-          <!-- Case 4 -->
-          <div class="case-card">
-            <div>
-              <div class="case-category">Marketplace & E-Commerce</div>
-              <h4>Modus Verifikasi Toko / Undian</h4>
-              <div class="comparison-box">
-                <div class="comp-item safe">
-                  <span class="comp-label">✓ Resmi (Asli)</span>
-                  https://shopee.co.id/
-                </div>
-                <div class="comp-item phish">
-                  <span class="comp-label">✕ Jebakan Phishing</span>
-                  http://shopee-undian-pemenang.top/klaim
-                </div>
-              </div>
-            </div>
-            <p class="case-note">
-              <strong>Ciri:</strong> Menggunakan domain tidak lazim dengan menyisipkan kata 'undian' dan 'pemenang'.
+          <article class="how-ref-card">
+            <h3>Mewaspadai kata pancingan mendesak</h3>
+            <p>
+              Mewaspadai kata sensitif seperti verifikasi, klaim saldo, atau ancaman blokir akun yang sering dipakai
+              untuk membuat korban panik.
             </p>
-          </div>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- Section: Diagnostic Pillars -->
-    <section class="section-diagnostic" id="diagnostik">
+    <!-- Section 4: Jaminan Keamanan & Privasi -->
+    <section class="section-band section-guarantees" id="jaminan-keamanan" aria-labelledby="guaranteesHeading">
       <div class="container">
-        <div class="section-title-wrap">
-          <span class="section-badge">Arsitektur Machine Learning</span>
-          <h2 class="section-title">4 Pilar Fitur yang Dianalisis</h2>
+        <div class="section-header-left">
+          <h2 class="section-title" id="guaranteesHeading">Kenapa harus menggunakan LinkGuard?</h2>
           <p class="section-desc">
-            Model LightGBM terlatih mengevaluasi 49 indikator statistik dan struktural tanpa perlu membuka tautan.
+            Setiap tautan yang Anda periksa diproses dengan standar keamanan ketat agar Anda dapat mengecek link
+            mencurigakan tanpa khawatir.
           </p>
         </div>
 
-        <div class="pillars-grid">
-          <div class="pillar-card">
-            <div class="pillar-icon-box">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="4 7 4 4 20 4 20 7"/>
-                <line x1="9" y1="20" x2="15" y2="20"/>
-                <line x1="12" y1="4" x2="12" y2="20"/>
-              </svg>
-            </div>
-            <h4>1. Karakteristik Lexical</h4>
-            <p>Panjang total URL, panjang hostname dan path, jumlah tanda hubung (-), titik (.), rasio digit angka, serta tingkat keacakan karakter (Shannon Entropy).</p>
+        <div class="guarantees-split">
+          <div class="guarantees-character" aria-hidden="true">
+            <img src="/static/images/character-guarantees.jpg" alt="" class="guarantees-character-img" width="364"
+              height="622" decoding="async" loading="lazy">
           </div>
 
-          <div class="pillar-card">
-            <div class="pillar-icon-box">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                <line x1="12" y1="22.08" x2="12" y2="12"/>
-              </svg>
-            </div>
-            <h4>2. Deteksi Merek & Typosquatting</h4>
-            <p>Jarak edit (Levenshtein) terhadap 32 merek teratas global dan Indonesia, serta deteksi penipuan nama merek yang ditaruh di subdomain.</p>
-          </div>
+          <div class="guarantees-grid">
+            <article class="guarantee-card">
+              <span class="guarantee-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              </span>
+              <div class="guarantee-body">
+                <span class="guarantee-tag">Aman</span>
+                <h3>Situs tidak akan otomatis terbuka</h3>
+                <p>
+                  Kami hanya mengecek alamat linknya saja, jadi Anda aman dari risiko halaman palsu atau virus yang
+                  tiba-tiba terbuka.
+                </p>
+              </div>
+            </article>
 
-          <div class="pillar-card">
-            <div class="pillar-icon-box">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-            </div>
-            <h4>3. Struktur Host & Keamanan</h4>
-            <p>Inspeksi protokol HTTPS, pemakaian alamat IP langsung (IPv4/hex), layanan pemendek tautan (URL Shortener), dan karakter Punycode.</p>
-          </div>
+            <article class="guarantee-card">
+              <span class="guarantee-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </span>
+              <div class="guarantee-body">
+                <span class="guarantee-tag">Privasi Terjaga</span>
+                <h3>Link yang Anda cek tidak disimpan</h3>
+                <p>
+                  Setiap link yang Anda tempel langsung dihapus begitu pemeriksaan selesai, sehingga riwayat
+                  pengecekan Anda tetap pribadi.
+                </p>
+              </div>
+            </article>
 
-          <div class="pillar-card">
-            <div class="pillar-icon-box">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="16" y1="13" x2="8" y2="13"/>
-                <line x1="16" y1="17" x2="8" y2="17"/>
-              </svg>
-            </div>
-            <h4>4. Kata Kunci Sensitif (Bilingual)</h4>
-            <p>Kamus sensitif mencakup kata sandi, akun, verifikasi, perbankan, saldo, darurat, pemblokiran, dan bayar dalam Bahasa Indonesia dan Inggris.</p>
+            <article class="guarantee-card">
+              <span class="guarantee-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </span>
+              <div class="guarantee-body">
+                <span class="guarantee-tag">Hasil Instan</span>
+                <h3>Cek selesai dalam sekejap</h3>
+                <p>
+                  Cukup tempel link lalu klik periksa—hasil aman atau berbahayanya langsung muncul dalam hitungan detik
+                  tanpa perlu daftar akun.
+                </p>
+              </div>
+            </article>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Section: About & Limitations -->
-    <section class="section-about" id="tentang">
+    <!-- Section 5: Pertanyaan yang Sering Diajukan (FAQ) -->
+    <section class="section-band section-faq" id="faq" aria-labelledby="faqHeading">
       <div class="container">
-        <div class="about-card">
-          <div class="about-grid">
-            <div class="about-col">
-              <h4>Cara Kerja PhishGuard</h4>
-              <p>
-                PhishGuard dirancang sebagai lapis pertahanan dini terhadap kejahatan siber berbasis tautan palsu.
-                Model telah dilatih dan divalidasi pada ribuan domain independen dengan metodologi pemisahan domain ketat (<em>zero domain leakage</em>).
-              </p>
-              <ul style="margin-top:12px;">
-                <li><strong>Akurasi Test Set:</strong> 88.11% pada 1.690 sampel uji baru.</li>
-                <li><strong>Area Under Curve (ROC-AUC):</strong> 0.9519.</li>
-                <li><strong>Kecepatan Prediksi:</strong> &lt; 10 milidetik per URL.</li>
-              </ul>
-            </div>
+        <div class="faq-header">
+          <h2 class="faq-title" id="faqHeading">Pertanyaan yang Sering Diajukan</h2>
+        </div>
 
-            <div class="about-col">
-              <h4>Keterbatasan & Panduan Aman</h4>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary class="faq-question">
+              <span>Apa itu link phishing?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
               <p>
-                Sebagai sistem v1 yang mengutamakan kecepatan dan keamanan (tidak membuka halaman target untuk menghindari risiko SSRF):
+                Link phishing adalah alamat situs palsu yang dibuat menyerupai situs resmi—seperti bank, dompet digital,
+                ekspedisi, atau marketplace—untuk menipu Anda agar memasukkan data rahasia seperti kata sandi, PIN, atau
+                kode OTP.
               </p>
-              <ul style="margin-top:12px;">
-                <li>Model hanya mengevaluasi pola string URL, bukan isi halaman atau sertifikat TLS terkini.</li>
-                <li>Situs sah yang baru dibuat atau memiliki subdomain kompleks terkadang dapat diklasifikasikan sebagai <em>Medium Risk</em>.</li>
-                <li><strong>Jangan pernah</strong> membagikan kode OTP, PIN perbankan, atau password pada link dari pengirim yang tidak dikenal.</li>
-              </ul>
             </div>
-          </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-question">
+              <span>Apakah aman menempelkan link mencurigakan di LinkGuard?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Ya, aman. LinkGuard hanya membaca teks alamat linknya saja tanpa pernah membuka atau mengunjungi halaman
+                situs tujuan, sehingga perangkat Anda tidak terpapar halaman palsu atau skrip berbahaya.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-question">
+              <span>Apakah link yang saya periksa akan disimpan?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Tidak. Setiap tautan hanya diproses sementara saat pengecekan berlangsung dan langsung dihapus begitu
+                hasil ditampilkan, sehingga riwayat pengecekan Anda tetap pribadi.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-question">
+              <span>Apakah LinkGuard gratis dan perlu mendaftar akun?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                LinkGuard gratis digunakan kapan saja langsung melalui browser ponsel maupun komputer, tanpa perlu
+                membuat akun atau memasang aplikasi tambahan.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-question">
+              <span>Apa arti status Risiko Rendah, Sedang, dan Tinggi?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                <strong>Risiko Rendah</strong> berarti pola alamat terlihat wajar; <strong>Risiko Sedang</strong>
+                menandakan ada bagian link yang patut dicurigai dan perlu dicek ulang; sedangkan <strong>Risiko
+                  Tinggi</strong> menunjukkan ciri kuat pemalsuan merek atau penipuan sehingga sebaiknya tidak dibuka.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-question">
+              <span>Jika hasilnya aman, apakah 100% pasti bukan penipuan?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                LinkGuard merupakan alat bantu pemeriksaan awal berdasarkan pola alamat link, bukan jaminan mutlak 100%.
+                Tetap waspada dan jangan pernah membagikan kode OTP, PIN, atau kata sandi pada tautan dari pengirim yang
+                tidak dikenal.
+              </p>
+            </div>
+          </details>
         </div>
       </div>
     </section>
 
+    <!-- Section 6: Monitored Indonesian Brands Infinite Logo Marquee -->
+    <section class="section-band section-brand-marquee" id="merek-terpantau" aria-labelledby="brandsMarqueeHeading">
+      <div class="container">
+        <p class="brand-marquee-lead" id="brandsMarqueeHeading">
+          LinkGuard dilatih untuk mendeteksi link phishing yang menyamar sebagai<br>
+          merek Indonesia seperti di bawah ini, dan masih banyak lagi.
+        </p>
+      </div>
+
+      <div class="brand-marquee" aria-label="Daftar merek Indonesia yang dipantau LinkGuard">
+        <div class="brand-marquee-track">
+          <ul class="brand-marquee-group">
+            <li class="brand-logo-item brand-style-serif">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2L4 6v6c0 5.2 3.4 9.7 8 11 4.6-1.3 8-5.8 8-11V6l-8-4zm0 3.2l5 2.5v4.3c0 3.7-2.2 6.9-5 8-2.8-1.1-5-4.3-5-8V7.7l5-2.5z" />
+              </svg>
+              <span>BCA</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 15c3.5-5 8.5-7 15-7l3-3c-7.5 0-13.5 2.5-18 8v2zm2 4c3-3.5 7.5-5 14-5l2-2.2c-7 0-12 1.8-16 5.5V19z" />
+              </svg>
+              <span>mandiri</span>
+            </li>
+            <li class="brand-logo-item brand-style-caps">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2.4" />
+                <path d="M8 8h5.2c1.6 0 2.6.8 2.6 2.1 0 .9-.5 1.6-1.4 1.9 1.1.3 1.7 1.1 1.7 2.2 0 1.6-1.2 2.6-3 2.6H8V8zm2.3 3.2h2.3c.7 0 1.1-.3 1.1-.9s-.4-.8-1.1-.8h-2.3v1.7zm0 3.7h2.5c.8 0 1.3-.3 1.3-1s-.5-1-1.3-1h-2.5v2z" />
+              </svg>
+              <span>BRI</span>
+            </li>
+            <li class="brand-logo-item brand-style-caps">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12,3 21,9 12,15 3,9" />
+                <path d="M5 13v5l7 3 7-3v-5l-7 3.8L5 13z" opacity="0.72" />
+              </svg>
+              <span>BNI</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 7l6 5-6 5V7zm7 0l6 5-6 5V7zm7 0l4 5-4 5V7z" />
+              </svg>
+              <span>CIMB Niaga</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="4" transform="rotate(45 12 12)" />
+              </svg>
+              <span>Danamon</span>
+            </li>
+            <li class="brand-logo-item brand-style-rounded">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path d="M7 11.5c2.5-2 7.5 2 10 0v2.5c-2.5 2-7.5-2-10 0v-2.5z" fill="#ffffff" />
+              </svg>
+              <span>DANA</span>
+            </li>
+            <li class="brand-logo-item brand-style-caps">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+              </svg>
+              <span>OVO</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="4" />
+                <circle cx="15.5" cy="12" r="2.2" fill="#ffffff" />
+              </svg>
+              <span>gopay</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M6 7h12l-1 13H7L6 7zm3 0a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+              </svg>
+              <span>ShopeePay</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" />
+                <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" />
+              </svg>
+              <span>LinkAja</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5.5" r="2.8" />
+                <path d="M14.2 10.5v5.6c0 2.6-1.7 4.4-4.5 4.4-1.3 0-2.4-.4-3.2-1l1.1-2.1c.5.4 1.1.7 1.8.7 1.2 0 1.9-.7 1.9-2.1v-5.5h2.9z" />
+              </svg>
+              <span>Jenius</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="5" />
+                <circle cx="12" cy="12" r="3.5" fill="#ffffff" />
+              </svg>
+              <span>Bank Jago</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5 8h14l1 12H4L5 8zm3.5 0a3.5 3.5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+                <circle cx="9.5" cy="13.5" r="1.4" />
+                <circle cx="14.5" cy="13.5" r="1.4" />
+              </svg>
+              <span>tokopedia</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5 8h14l-.9 12.2a1.5 1.5 0 0 1-1.5 1.3H7.4a1.5 1.5 0 0 1-1.5-1.3L5 8z" />
+                <path d="M8.5 8a3.5 3.5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="2.2" />
+                <path d="M14.2 12.3c-.6-.5-1.4-.7-2.2-.7-1.1 0-1.9.5-1.9 1.2 0 .8.8 1 2 1.3 1.5.3 2.6.8 2.6 2.1 0 1.4-1.2 2.3-3 2.3-1.2 0-2.3-.4-3-1l.9-1.2c.6.5 1.4.8 2.2.8 1 0 1.5-.4 1.5-1 0-.7-.6-.9-1.8-1.2-1.6-.4-2.8-.9-2.8-2.2 0-1.4 1.2-2.4 3.1-2.4 1.2 0 2.2.3 2.9.9l-.5 1.1z" fill="#ffffff" />
+              </svg>
+              <span>Shopee</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="4" />
+                <path d="M9 8h3.8c1.4 0 2.3.7 2.3 1.8 0 .8-.4 1.4-1.2 1.7 1 .3 1.5 1 1.5 1.9 0 1.4-1 2.2-2.7 2.2H9V8z" fill="#ffffff" />
+              </svg>
+              <span>Bukalapak</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="9.2" cy="12" r="2.2" fill="#ffffff" />
+                <circle cx="14.8" cy="12" r="2.2" fill="#ffffff" />
+              </svg>
+              <span>blibli</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 20.5L4.3 13a5.2 5.2 0 0 1 7.4-7.3L12 6l.3-.3a5.2 5.2 0 0 1 7.4 7.3L12 20.5z" />
+              </svg>
+              <span>Lazada</span>
+            </li>
+            <li class="brand-logo-item brand-style-italic">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 16l4-8h4l-4 8H3zm6 0l4-8h4l-4 8H9zm6 0l4-8h3l-4 8h-3z" />
+              </svg>
+              <span>JNE</span>
+            </li>
+            <li class="brand-logo-item brand-style-italic">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="13,2 4,14 11,14 10,22 20,10 13,10" />
+              </svg>
+              <span>SiCepat</span>
+            </li>
+          </ul>
+
+          <!-- Seamless duplicate for continuous infinite marquee -->
+          <ul class="brand-marquee-group" aria-hidden="true">
+            <li class="brand-logo-item brand-style-serif">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2L4 6v6c0 5.2 3.4 9.7 8 11 4.6-1.3 8-5.8 8-11V6l-8-4zm0 3.2l5 2.5v4.3c0 3.7-2.2 6.9-5 8-2.8-1.1-5-4.3-5-8V7.7l5-2.5z" />
+              </svg>
+              <span>BCA</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 15c3.5-5 8.5-7 15-7l3-3c-7.5 0-13.5 2.5-18 8v2zm2 4c3-3.5 7.5-5 14-5l2-2.2c-7 0-12 1.8-16 5.5V19z" />
+              </svg>
+              <span>mandiri</span>
+            </li>
+            <li class="brand-logo-item brand-style-caps">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2.4" />
+                <path d="M8 8h5.2c1.6 0 2.6.8 2.6 2.1 0 .9-.5 1.6-1.4 1.9 1.1.3 1.7 1.1 1.7 2.2 0 1.6-1.2 2.6-3 2.6H8V8zm2.3 3.2h2.3c.7 0 1.1-.3 1.1-.9s-.4-.8-1.1-.8h-2.3v1.7zm0 3.7h2.5c.8 0 1.3-.3 1.3-1s-.5-1-1.3-1h-2.5v2z" />
+              </svg>
+              <span>BRI</span>
+            </li>
+            <li class="brand-logo-item brand-style-caps">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12,3 21,9 12,15 3,9" />
+                <path d="M5 13v5l7 3 7-3v-5l-7 3.8L5 13z" opacity="0.72" />
+              </svg>
+              <span>BNI</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 7l6 5-6 5V7zm7 0l6 5-6 5V7zm7 0l4 5-4 5V7z" />
+              </svg>
+              <span>CIMB Niaga</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="4" transform="rotate(45 12 12)" />
+              </svg>
+              <span>Danamon</span>
+            </li>
+            <li class="brand-logo-item brand-style-rounded">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path d="M7 11.5c2.5-2 7.5 2 10 0v2.5c-2.5 2-7.5-2-10 0v-2.5z" fill="#ffffff" />
+              </svg>
+              <span>DANA</span>
+            </li>
+            <li class="brand-logo-item brand-style-caps">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+              </svg>
+              <span>OVO</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="4" />
+                <circle cx="15.5" cy="12" r="2.2" fill="#ffffff" />
+              </svg>
+              <span>gopay</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M6 7h12l-1 13H7L6 7zm3 0a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+              </svg>
+              <span>ShopeePay</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" />
+                <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" />
+              </svg>
+              <span>LinkAja</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5.5" r="2.8" />
+                <path d="M14.2 10.5v5.6c0 2.6-1.7 4.4-4.5 4.4-1.3 0-2.4-.4-3.2-1l1.1-2.1c.5.4 1.1.7 1.8.7 1.2 0 1.9-.7 1.9-2.1v-5.5h2.9z" />
+              </svg>
+              <span>Jenius</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="5" />
+                <circle cx="12" cy="12" r="3.5" fill="#ffffff" />
+              </svg>
+              <span>Bank Jago</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5 8h14l1 12H4L5 8zm3.5 0a3.5 3.5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+                <circle cx="9.5" cy="13.5" r="1.4" />
+                <circle cx="14.5" cy="13.5" r="1.4" />
+              </svg>
+              <span>tokopedia</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5 8h14l-.9 12.2a1.5 1.5 0 0 1-1.5 1.3H7.4a1.5 1.5 0 0 1-1.5-1.3L5 8z" />
+                <path d="M8.5 8a3.5 3.5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="2.2" />
+                <path d="M14.2 12.3c-.6-.5-1.4-.7-2.2-.7-1.1 0-1.9.5-1.9 1.2 0 .8.8 1 2 1.3 1.5.3 2.6.8 2.6 2.1 0 1.4-1.2 2.3-3 2.3-1.2 0-2.3-.4-3-1l.9-1.2c.6.5 1.4.8 2.2.8 1 0 1.5-.4 1.5-1 0-.7-.6-.9-1.8-1.2-1.6-.4-2.8-.9-2.8-2.2 0-1.4 1.2-2.4 3.1-2.4 1.2 0 2.2.3 2.9.9l-.5 1.1z" fill="#ffffff" />
+              </svg>
+              <span>Shopee</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="4" />
+                <path d="M9 8h3.8c1.4 0 2.3.7 2.3 1.8 0 .8-.4 1.4-1.2 1.7 1 .3 1.5 1 1.5 1.9 0 1.4-1 2.2-2.7 2.2H9V8z" fill="#ffffff" />
+              </svg>
+              <span>Bukalapak</span>
+            </li>
+            <li class="brand-logo-item brand-style-lower">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="9.2" cy="12" r="2.2" fill="#ffffff" />
+                <circle cx="14.8" cy="12" r="2.2" fill="#ffffff" />
+              </svg>
+              <span>blibli</span>
+            </li>
+            <li class="brand-logo-item brand-style-clean">
+              <svg class="brand-emblem" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 20.5L4.3 13a5.2 5.2 0 0 1 7.4-7.3L12 6l.3-.3a5.2 5.2 0 0 1 7.4 7.3L12 20.5z" />
+              </svg>
+              <span>Lazada</span>
+            </li>
+            <li class="brand-logo-item brand-style-italic">
+              <svg class="brand-emblem" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 16l4-8h4l-4 8H3zm6 0l4-8h4l-4 8H9zm6 0l4-8h3l-4 8h-3z" />
+              </svg>
+              <span>JNE</span>
+            </li>
+            <li class="brand-logo-item brand-style-italic">
+              <svg class="brand-emblem" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="13,2 4,14 11,14 10,22 20,10 13,10" />
+              </svg>
+              <span>SiCepat</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Site Footer -->
   <footer class="site-footer">
     <div class="container">
       <div class="footer-top">
-        <div class="footer-brand">
-          PhishGuard — ML URL Phishing Detector
+        <div class="footer-about">
+          <div class="footer-brand">
+            <span class="footer-brand-badge" aria-hidden="true">
+              <img src="/static/logo-icon.png" alt="" width="22" height="22" class="footer-logo-img" decoding="async">
+            </span>
+            <span><span class="footer-brand-link">Link</span><span class="footer-brand-guard">Guard</span></span>
+          </div>
+          <p class="footer-note">
+            Alat bantu pemeriksa keamanan tautan berbasis machine learning untuk edukasi dan perlindungan dari penipuan
+            digital di Indonesia. URL hanya diproses sementara di memori dan tidak disimpan secara permanen.
+          </p>
         </div>
-        <div class="footer-disclaimer-note">
-          Tautan yang dimasukkan hanya dianalisis untuk kebutuhan inferensi dan tidak disimpan secara permanen demi menjaga privasi pengguna.
-        </div>
+
+        <nav class="footer-nav" aria-label="Tautan footer">
+          <a href="#scanner">Cek Link</a>
+          <a href="/modus">Modus Penipuan</a>
+          <a href="#cara-kerja">Cara kerja</a>
+          <a href="/tentang-kami">Tentang Kami</a>
+        </nav>
       </div>
 
       <div class="footer-bottom">
-        <div>&copy; 2026 PhishGuard. Dikembangkan untuk edukasi dan riset keamanan siber Indonesia.</div>
-        <div>Inference Engine: LightGBM Tabular Classifier v1.0.0</div>
+        <span>&copy; 2026 LinkGuard · Edukasi &amp; Riset Keamanan Siber Indonesia</span>
+        <span class="footer-engine" id="footerEngineText">Model Aktif: LightGBM v1.0.0 · 49 Fitur</span>
       </div>
     </div>
   </footer>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20261206-7"></script>
 </body>
-</html>
 
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modus Penipuan Phishing di Indonesia — LinkGuard</title>
+  <meta name="description"
+    content="Pelajari cara membaca alamat URL dan kenali pola link phishing yang sering menyasar pengguna perbankan, dompet digital, ekspedisi, dan marketplace di Indonesia.">
+  <link rel="icon" type="image/png" href="/static/logo-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=20261206-18">
+</head>
+
+<body>
+  <a href="#modusContent" class="skip-link">Langsung ke daftar modus penipuan</a>
+
+  <!-- Site Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-logo" aria-label="LinkGuard Beranda">
+        <img src="/static/logo-icon.png" alt="" width="34" height="34" class="brand-logo-img" decoding="async">
+        <span class="brand-text">
+          <span class="brand-name"><span class="brand-link">Link</span><span class="brand-guard">Guard</span></span>
+        </span>
+      </a>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="Navigasi utama">
+        <ul class="nav-links">
+          <li><a href="/#scanner">Cek Link</a></li>
+          <li><a href="/modus" class="is-active" aria-current="page">Modus Penipuan</a></li>
+          <li><a href="/#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/tentang-kami">Tentang Kami</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <div class="system-status" id="systemStatus" aria-live="polite">
+          <span class="status-indicator" id="statusIndicator" aria-hidden="true"></span>
+          <span id="headerVersionText">Sistem Aktif · v1.0.0</span>
+        </div>
+
+        <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileNav"
+          aria-label="Buka menu navigasi">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" id="mobileNav" aria-label="Navigasi mobile" hidden>
+      <div class="container">
+        <ul class="mobile-nav-links">
+          <li><a href="/#scanner">Cek Link</a></li>
+          <li><a href="/modus" class="is-active" aria-current="page">Modus Penipuan</a></li>
+          <li><a href="/#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/tentang-kami">Tentang Kami</a></li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+
+  <main id="modusContent">
+    <!-- Page Intro & 10-second URL Anatomy Visual Guide -->
+    <section class="page-intro-band" aria-labelledby="modusHeading">
+      <div class="container">
+        <div class="section-header-left">
+          <h1 class="page-title" id="modusHeading">Kenali cara membaca link dan modus phishing di Indonesia</h1>
+          <p class="section-desc">
+            Penipu memanfaatkan kebiasaan orang yang hanya membaca bagian awal link. Padahal, pemilik asli situs selalu
+            berada di <strong>domain utama</strong> tepat sebelum garis miring pertama (<code>/</code>).
+          </p>
+        </div>
+
+        <!-- 10-second URL Anatomy Visual Guide -->
+        <div class="url-guide-banner" aria-label="Contoh membaca struktur alamat phishing">
+          <div class="url-guide-sample" aria-label="Contoh alamat phishing: http://klikbca-login.bank-secure.id/masuk">
+            <span class="ug-part ug-scheme">
+              <span class="ug-code">http://</span>
+              <span class="ug-label">Tanpa enkripsi</span>
+            </span>
+            <span class="ug-part ug-sub">
+              <span class="ug-code">klikbca-login.</span>
+              <span class="ug-label">Subdomain jebakan (bisa dibuat bebas)</span>
+            </span>
+            <span class="ug-part ug-domain">
+              <span class="ug-code">bank-secure.id</span>
+              <span class="ug-label">Domain tujuan asli (bukan milik BCA)</span>
+            </span>
+            <span class="ug-part ug-path">
+              <span class="ug-code">/masuk</span>
+              <span class="ug-label">Halaman tiruan</span>
+            </span>
+          </div>
+          <p class="url-guide-takeaway">
+            Kunci utamanya: abaikan kata populer di bagian depan, lalu cek teks tepat sebelum <code>/</code> pertama.
+            Untuk contoh di atas, situs sebenarnya adalah <code>bank-secure.id</code>, bukan <code>klikbca.com</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-world Comparison Ledger -->
+    <section class="section-band section-modus-list" aria-labelledby="modusListHeading">
+      <div class="container">
+        <div class="section-header-left">
+          <h2 class="section-title" id="modusListHeading">Perbandingan link resmi dengan jebakan phishing</h2>
+          <p class="section-desc">
+            Perhatikan bagian domain asli yang ditandai merah. di sanalah letak perbedaan utama antara situs resmi
+            dan jebakan penipu.
+          </p>
+        </div>
+
+        <div class="modus-ledger">
+          <!-- Modus 1 -->
+          <article class="modus-row">
+            <div class="modus-info">
+              <div class="modus-card-head">
+                <div class="modus-icon-wrap" aria-hidden="true">
+                  <img src="/static/icons/icon-bank.png?v=2" alt="" class="modus-icon" width="24" height="24" decoding="async">
+                </div>
+                <div class="modus-head-text">
+                  <span class="modus-category">Perbankan Digital</span>
+                  <h3 class="modus-name">Pembaruan tarif atau pemblokiran akun bank</h3>
+                </div>
+              </div>
+              <p class="modus-note">
+                Nama bank resmi disematkan di awal alamat sebagai subdomain atau digabung dengan tanda hubung pada
+                domain baru yang tidak terdaftar atas nama bank.
+              </p>
+            </div>
+            <div class="modus-compare">
+              <div class="compare-line compare-safe">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Resmi
+                </span>
+                <code class="compare-url">https://www.klikbca.com/</code>
+              </div>
+              <div class="compare-line compare-phish">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="15" y1="9" x2="9" y2="15" />
+                    <line x1="9" y1="9" x2="15" y2="15" />
+                  </svg>
+                  Phishing
+                </span>
+                <code
+                  class="compare-url">http://klikbca-login.<mark class="domain-highlight">bank-secure.id</mark>/masuk</code>
+              </div>
+            </div>
+          </article>
+
+          <!-- Modus 2 -->
+          <article class="modus-row">
+            <div class="modus-info">
+              <div class="modus-card-head">
+                <div class="modus-icon-wrap" aria-hidden="true">
+                  <img src="/static/icons/icon-wallet.png?v=2" alt="" class="modus-icon" width="24" height="24" decoding="async">
+                </div>
+                <div class="modus-head-text">
+                  <span class="modus-category">Dompet Digital</span>
+                  <h3 class="modus-name">Klaim saldo kaget atau hadiah darurat</h3>
+                </div>
+              </div>
+              <p class="modus-note">
+                Menggunakan ekstensi domain murah seperti <code>.xyz</code> atau <code>.top</code> disertai kata
+                pancingan saldo agar korban cepat memasukkan nomor ponsel dan PIN.
+              </p>
+            </div>
+            <div class="modus-compare">
+              <div class="compare-line compare-safe">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Resmi
+                </span>
+                <code class="compare-url">https://www.dana.id/</code>
+              </div>
+              <div class="compare-line compare-phish">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="15" y1="9" x2="9" y2="15" />
+                    <line x1="9" y1="9" x2="15" y2="15" />
+                  </svg>
+                  Phishing
+                </span>
+                <code
+                  class="compare-url">http://dana-id.<mark class="domain-highlight">klaim-saldo.xyz</mark>/bayar</code>
+              </div>
+            </div>
+          </article>
+
+          <!-- Modus 3 -->
+          <article class="modus-row">
+            <div class="modus-info">
+              <div class="modus-card-head">
+                <div class="modus-icon-wrap" aria-hidden="true">
+                  <img src="/static/icons/icon-courier.png?v=2" alt="" class="modus-icon" width="24" height="24" decoding="async">
+                </div>
+                <div class="modus-head-text">
+                  <span class="modus-category">Ekspedisi &amp; Kurir</span>
+                  <h3 class="modus-name">Pemberitahuan paket tertahan atau salah alamat</h3>
+                </div>
+              </div>
+              <p class="modus-note">
+                Menyisipkan nama ekspedisi di subdomain panjang untuk mengarahkan korban ke formulir pembayaran ulang
+                atau pencurian kode OTP SMS.
+              </p>
+            </div>
+            <div class="modus-compare">
+              <div class="compare-line compare-safe">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Resmi
+                </span>
+                <code class="compare-url">https://www.jne.co.id/</code>
+              </div>
+              <div class="compare-line compare-phish">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="15" y1="9" x2="9" y2="15" />
+                    <line x1="9" y1="9" x2="15" y2="15" />
+                  </svg>
+                  Phishing
+                </span>
+                <code
+                  class="compare-url">http://lacak-paket-jne.<mark class="domain-highlight">tracking-resikirim.com</mark>/</code>
+              </div>
+            </div>
+          </article>
+
+          <!-- Modus 4 -->
+          <article class="modus-row">
+            <div class="modus-info">
+              <div class="modus-card-head">
+                <div class="modus-icon-wrap" aria-hidden="true">
+                  <img src="/static/icons/icon-ecommerce.png?v=2" alt="" class="modus-icon" width="24" height="24" decoding="async">
+                </div>
+                <div class="modus-head-text">
+                  <span class="modus-category">Marketplace &amp; E-Commerce</span>
+                  <h3 class="modus-name">Undian pemenang atau verifikasi toko</h3>
+                </div>
+              </div>
+              <p class="modus-note">
+                Menggabungkan merek marketplace dengan kata iming-iming hadiah pada domain tidak lazim untuk memancing
+                login akun penjual maupun pembeli.
+              </p>
+            </div>
+            <div class="modus-compare">
+              <div class="compare-line compare-safe">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Resmi
+                </span>
+                <code class="compare-url">https://shopee.co.id/</code>
+              </div>
+              <div class="compare-line compare-phish">
+                <span class="compare-tag">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="15" y1="9" x2="9" y2="15" />
+                    <line x1="9" y1="9" x2="15" y2="15" />
+                  </svg>
+                  Phishing
+                </span>
+                <code
+                  class="compare-url">http://<mark class="domain-highlight">shopee-undian-pemenang.top</mark>/klaim</code>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Site Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-about">
+          <div class="footer-brand">
+            <span class="footer-brand-badge" aria-hidden="true">
+              <img src="/static/logo-icon.png" alt="" width="22" height="22" class="footer-logo-img" decoding="async">
+            </span>
+            <span><span class="footer-brand-link">Link</span><span class="footer-brand-guard">Guard</span></span>
+          </div>
+          <p class="footer-note">
+            Alat bantu pemeriksa keamanan tautan berbasis machine learning untuk edukasi dan perlindungan dari penipuan
+            digital di Indonesia. URL hanya diproses sementara di memori dan tidak disimpan secara permanen.
+          </p>
+        </div>
+
+        <nav class="footer-nav" aria-label="Tautan footer">
+          <a href="/#scanner">Cek Link</a>
+          <a href="/modus">Modus Penipuan</a>
+          <a href="/#cara-kerja">Cara Kerja</a>
+          <a href="/tentang-kami">Tentang Kami</a>
+        </nav>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 LinkGuard · Edukasi &amp; Riset Keamanan Siber Indonesia</span>
+        <span class="footer-engine" id="footerEngineText">Model Aktif: LightGBM v1.0.0 · 49 Fitur</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/app.js?v=20261206-7"></script>
+</body>
+
+</html>

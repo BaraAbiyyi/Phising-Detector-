@@ -265,7 +265,27 @@ WEB_DIR = Path("web")
 if WEB_DIR.exists() and (WEB_DIR / "index.html").exists():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
+    def _serve_html_page(filename: str) -> FileResponse:
+        """Serve a frontend HTML page without stale browser caching."""
+        page_path = WEB_DIR / filename
+        if not page_path.exists():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Halaman tidak ditemukan.")
+        return FileResponse(
+            page_path,
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
+
     @app.get("/", include_in_schema=False)
     def serve_frontend_index():
         """Serve the single page frontend application."""
-        return FileResponse(WEB_DIR / "index.html")
+        return _serve_html_page("index.html")
+
+    @app.get("/modus", include_in_schema=False)
+    def serve_frontend_modus():
+        """Serve the Indonesian phishing modus education page."""
+        return _serve_html_page("modus.html")
+
+    @app.get("/tentang-kami", include_in_schema=False)
+    def serve_frontend_about():
+        """Serve the Tentang Kami project overview page."""
+        return _serve_html_page("tentang-kami.html")

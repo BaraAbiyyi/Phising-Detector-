@@ -123,11 +123,25 @@ def test_frontend_index_and_static_assets():
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
     html_content = response.text
-    assert "PhishGuard" in html_content
+    assert "LinkGuard" in html_content or "PhishGuard" in html_content
     assert "resultUrl" in html_content
     # Ensure there is NO <a href="{{url}}"> or similar dangerous link rendering in the UI template
     assert '<a id="resultUrl"' not in html_content
     assert '<a href=' not in html_content.split('id="resultUrl"')[0][-100:]
+
+    # Test modus education page
+    modus_resp = client.get("/modus")
+    assert modus_resp.status_code == 200
+    assert "text/html" in modus_resp.headers.get("content-type", "")
+    assert "Modus" in modus_resp.text
+
+    # Test Tentang Kami page and verify FAQ section replaced transparency on /
+    assert 'id="faq"' in html_content
+    assert 'id="transparansi"' not in html_content
+    about_resp = client.get("/tentang-kami")
+    assert about_resp.status_code == 200
+    assert "text/html" in about_resp.headers.get("content-type", "")
+    assert "Tentang LinkGuard" in about_resp.text
 
     # Test static assets
     css_resp = client.get("/static/style.css")
