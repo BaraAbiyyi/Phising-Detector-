@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "web/index.html"
+        ],
+        "createdAt": "2026-12-06T07:24:12.407Z",
+        "reason": "agent triage: false positive because /static/style.css defines 3.25rem h1 vs 1rem body"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "web/modus.html"
+        ],
+        "createdAt": "2026-12-06T07:24:39.642Z",
+        "reason": "agent triage: false positive because /static/style.css defines 2.125rem h1 vs 1rem body"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "web/tentang-kami.html"
+        ],
+        "createdAt": "2026-12-06T07:24:42.123Z",
+        "reason": "agent triage: false positive because /static/style.css defines 2.125rem h1 vs 1rem body"
+      }
+    ]
+  }
+}
