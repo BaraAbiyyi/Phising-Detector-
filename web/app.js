@@ -22,6 +22,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorBox = document.getElementById("errorBox");
   const errorTitle = document.getElementById("errorTitle");
   const errorMessage = document.getElementById("errorMessage");
+  const errorActions = document.getElementById("errorActions");
+  const btnErrorLogin = document.getElementById("btnErrorLogin");
+
+  // Account, Quota & Pricing Elements
+  const btnOpenAuth = document.getElementById("btnOpenAuth");
+  const authUserPill = document.getElementById("authUserPill");
+  const authUserName = document.getElementById("authUserName");
+  const authPlanBadge = document.getElementById("authPlanBadge");
+  const btnLogout = document.getElementById("btnLogout");
+  const scannerQuotaPill = document.getElementById("scannerQuotaPill");
+  const scannerQuotaText = document.getElementById("scannerQuotaText");
+  const scannerQuotaLink = document.getElementById("scannerQuotaLink");
+  const pricingStatusText = document.getElementById("pricingStatusText");
+  const btnPricingAuth = document.getElementById("btnPricingAuth");
+  const pricingFeedback = document.getElementById("pricingFeedback");
 
   // Result Panel Elements
   const resultContainer = document.getElementById("resultContainer");
@@ -31,9 +46,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const resultLatency = document.getElementById("resultLatency");
   const resultTitle = document.getElementById("resultTitle");
   const resultSubtitle = document.getElementById("resultSubtitle");
-  const resultScore = document.getElementById("resultScore");
-  const resultScoreCaption = document.getElementById("resultScoreCaption");
-  const riskMarker = document.getElementById("riskMarker");
   const resultUrl = document.getElementById("resultUrl");
   const btnCopyUrl = document.getElementById("btnCopyUrl");
   const copyUrlLabel = document.getElementById("copyUrlLabel");
@@ -41,9 +53,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const urlAnatomyAlert = document.getElementById("urlAnatomyAlert");
   const reasonsList = document.getElementById("reasonsList");
   const actionStepsList = document.getElementById("actionStepsList");
-  const resultDisclaimer = document.getElementById("resultDisclaimer");
-  const modelVersionPill = document.getElementById("modelVersionPill");
-  const btnCheckAnother = document.getElementById("btnCheckAnother");
 
   // Header, Nav & Model Metadata Elements
   const navToggle = document.getElementById("navToggle");
@@ -105,6 +114,22 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastInspectedUrl = "";
   let copyResetTimer = null;
   let skeletonTimer = null;
+
+  let authState = {
+    authenticated: false,
+    user: null,
+    quota: {
+      plan: "free",
+      plan_name: "Gratis",
+      limit: 2,
+      used: 0,
+      remaining: 2,
+      unlimited: false,
+      is_guest: true,
+      period_label: "uji coba",
+    },
+  };
+  let pendingPlanAfterAuth = null;
 
   // Formatters
   function formatPct(value, digits = 1) {
@@ -318,20 +343,6 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    // Check Another Link Button
-    if (btnCheckAnother) {
-      btnCheckAnother.addEventListener("click", () => {
-        urlInput.value = "";
-        updateInputMeta();
-        clearFeedback();
-        const scannerEl = document.getElementById("scanner");
-        if (scannerEl) {
-          scannerEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-        setTimeout(() => urlInput.focus(), 180);
-      });
-    }
-
     // Copy Plaintext URL Button
     if (btnCopyUrl) {
       btnCopyUrl.addEventListener("click", async () => {
@@ -445,7 +456,10 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const response = await fetch("/api/check", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-LinkGuard-Client": "web",
+        },
         body: JSON.stringify({ url }),
       });
 
@@ -458,6 +472,19 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (!response.ok) {
+        if (response.status === 403) {
+          if (authState.quota && !authState.quota.unlimited) {
+            authState.quota.remaining = 0;
+            renderAuthAndQuota();
+          }
+          throw {
+            title: "Kuota deteksi habis",
+            message:
+              data.detail ||
+              "Batas pemeriksaan link pada paket Anda sudah habis. Upgrade paket langganan untuk melanjutkan.",
+            showQuotaCta: true,
+          };
+        }
         if (response.status === 429) {
           const retryAfter = response.headers.get("Retry-After");
           const waitHint = retryAfter ? ` Coba kembali dalam ${retryAfter} detik.` : " Tunggu sebentar lalu coba kembali.";
@@ -484,10 +511,14 @@ document.addEventListener("DOMContentLoaded", () => {
         };
       }
 
+      if (data.quota) {
+        authState.quota = data.quota;
+        renderAuthAndQuota();
+      }
       displayResult(data, elapsedMs);
     } catch (err) {
       if (err && err.title && err.message) {
-        showError(err.title, err.message);
+        showError(err.title, err.message, { showQuotaCta: Boolean(err.showQuotaCta) });
       } else {
         showError(
           "Gagal terhubung ke server deteksi",
@@ -681,10 +712,8 @@ document.addEventListener("DOMContentLoaded", () => {
     return info;
   }
 
-  function getActionSteps(risk, anatomy) {
-    const dest = anatomy && anatomy.valid && anatomy.registeredDomain ? anatomy.registeredDomain : "domain tujuan";
-
-    if (risk === "high") {
+  function getActionSteps(isPhishing) {
+    if (isPhishing) {
       return [
         "Jangan mengklik tautan ini dan jangan memasukkan PIN, kata sandi, nomor kartu, maupun kode OTP.",
         "Hapus pesan yang berisi tautan tersebut, lalu blokir pengirim jika berasal dari kontak tidak dikenal.",
@@ -693,18 +722,10 @@ document.addEventListener("DOMContentLoaded", () => {
       ];
     }
 
-    if (risk === "medium") {
-      return [
-        `Cocokkan domain tujuan asli (${dest}) dengan situs resmi institusi atau layanan yang dimaksud.`,
-        "Hindari login atau mengisi data pribadi langsung dari tautan ini sebelum keasliannya terkonfirmasi.",
-        "Pastikan kebenaran promo, tagihan, atau notifikasi lewat aplikasi resmi atau layanan pelanggan resmi.",
-      ];
-    }
-
     return [
-      "Pola teks URL tidak menunjukkan trik pemalsuan umum, namun tetap pastikan Anda mengenal pengirim tautan ini.",
+      "Tautan terlihat aman, namun tetap pastikan Anda mengenal pengirim atau sumber tautan ini.",
       "Tetap waspada apabila halaman yang dibuka tiba-tiba meminta kode OTP, PIN, atau data sensitif secara tidak wajar.",
-      "Ingat bahwa pemeriksaan ini hanya menilai struktur teks URL, bukan isi halaman web tujuan.",
+      "Ingat bahwa pemeriksaan ini menilai struktur teks URL, bukan isi halaman web tujuan.",
     ];
   }
 
@@ -751,40 +772,34 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function displayResult(data, elapsedMs) {
-    const risk = (data.risk_level || "low").toLowerCase();
     const score = Math.min(Math.max(Number(data.score || 0), 0), 1);
-    const scorePct = formatPct(score, 1);
+    const isPhishing = (data.label || "").toLowerCase() === "phishing" || score >= 0.5;
+    const verdictTone = isPhishing ? "high" : "low";
 
     lastInspectedUrl = data.url || "";
 
-    // Configure Verdict Header
-    resultHeader.className = `result-verdict risk-${risk}`;
+    // Configure Binary Verdict Header (Phishing / Aman)
+    resultHeader.className = `result-verdict risk-${verdictTone}`;
     resultIcon.innerHTML = "";
-    resultIcon.appendChild(createSvgIcon(risk));
+    resultIcon.appendChild(createSvgIcon(verdictTone));
 
-    if (risk === "high") {
-      resultRiskBadge.textContent = "Risiko Tinggi";
-      resultTitle.textContent = "Terindikasi kuat sebagai phishing";
-      resultSubtitle.textContent = "Struktur alamat memiliki pola kuat situs tiruan atau pemancing kredensial. Sebaiknya jangan dibuka.";
-    } else if (risk === "medium") {
-      resultRiskBadge.textContent = "Risiko Sedang";
-      resultTitle.textContent = "Perlu diperiksa lebih teliti";
-      resultSubtitle.textContent = "Ditemukan beberapa sinyal anomali pada struktur tautan. Pastikan keaslian domain tujuan sebelum melanjutkan.";
+    if (isPhishing) {
+      resultRiskBadge.textContent = "Phishing";
+      resultTitle.textContent = "Link Phishing";
+      resultSubtitle.textContent = "Tautan ini terdeteksi sebagai phishing. Sebaiknya jangan dibuka dan jangan masukkan data pribadi.";
     } else {
-      resultRiskBadge.textContent = "Risiko Rendah";
-      resultTitle.textContent = "Pola alamat terlihat wajar";
-      resultSubtitle.textContent = "Tidak ditemukan pola manipulasi domain atau kata pancingan phishing yang mencolok pada teks URL.";
+      resultRiskBadge.textContent = "Aman";
+      resultTitle.textContent = "Link Aman";
+      resultSubtitle.textContent = "Tautan ini aman dan tidak ditemukan tanda-tanda phishing pada struktur alamatnya.";
     }
 
-    resultScore.textContent = scorePct;
-    resultScoreCaption.textContent = "Skor indikasi phishing";
     resultLatency.textContent = `Diperiksa dalam ${elapsedMs} ms`;
 
     // STRICT RULE: Plaintext ONLY (NEVER wrap in <a>)
     resultUrl.textContent = data.url || "";
 
     // Client-side URL Anatomy Dissection
-    const anatomy = renderUrlAnatomy(data.url || "");
+    renderUrlAnatomy(data.url || "");
 
     // Diagnostic Reasons (XSS-safe DOM nodes)
     reasonsList.innerHTML = "";
@@ -794,11 +809,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     reasons.forEach((reason) => {
       const li = document.createElement("li");
-      li.className = `reason-row is-${risk}`;
+      li.className = `reason-row is-${verdictTone}`;
 
       const bullet = document.createElement("span");
       bullet.className = "reason-icon";
-      bullet.appendChild(createSvgIcon(risk === "low" ? "bullet-safe" : "bullet-alert"));
+      bullet.appendChild(createSvgIcon(isPhishing ? "bullet-alert" : "bullet-safe"));
 
       const textSpan = document.createElement("span");
       textSpan.textContent = reason;
@@ -810,7 +825,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Tailored Actionable Next Steps
     actionStepsList.innerHTML = "";
-    const steps = getActionSteps(risk, anatomy);
+    const steps = getActionSteps(isPhishing);
     steps.forEach((stepText, idx) => {
       const li = document.createElement("li");
       const num = document.createElement("span");
@@ -825,25 +840,8 @@ document.addEventListener("DOMContentLoaded", () => {
       actionStepsList.appendChild(li);
     });
 
-    // Disclaimer & Model Version
-    resultDisclaimer.textContent =
-      data.disclaimer ||
-      "Hasil ini merupakan perkiraan berbasis model machine learning pada struktur URL, bukan jaminan mutlak.";
-    if (modelVersionPill) {
-      modelVersionPill.textContent = `Versi model: ${data.model_version || "1.0.0"}`;
-    }
-
-    // Reveal panel and glide calibrated risk marker smoothly to target score
+    // Reveal panel
     resultContainer.hidden = false;
-    if (riskMarker) {
-      const clampedLeft = Math.min(Math.max(score * 100, 1.5), 98.5);
-      riskMarker.style.left = "0%";
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          riskMarker.style.left = `${clampedLeft}%`;
-        });
-      });
-    }
 
     resultContainer.scrollIntoView({
       behavior: "smooth",
@@ -873,18 +871,611 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function showError(title, msg) {
+  function showError(title, msg, options = {}) {
     errorTitle.textContent = title;
     errorMessage.textContent = msg;
+    if (errorActions) {
+      errorActions.hidden = !options.showQuotaCta;
+    }
+    if (btnErrorLogin) {
+      btnErrorLogin.hidden = Boolean(authState.authenticated);
+    }
     errorBox.hidden = false;
   }
 
   function clearFeedback() {
     errorBox.hidden = true;
+    if (errorActions) errorActions.hidden = true;
     loadingBox.hidden = true;
     resultContainer.hidden = true;
     inputShell.classList.remove("has-error");
   }
+
+  // =========================================================================
+  // Account Authentication (Login / Register / Logout) & Subscription Quotas
+  // =========================================================================
+  const PLAN_LABELS = {
+    free: "Gratis",
+    plus: "Plus",
+    pro: "Pro",
+    ultra: "Ultra",
+  };
+
+  function formatQuotaSummary(quota) {
+    if (!quota) return "Gratis · Sisa 2/2 uji coba";
+    const planName = quota.plan_name || PLAN_LABELS[quota.plan] || "Gratis";
+    if (quota.unlimited) {
+      return `${planName} · Deteksi Unlimited`;
+    }
+    const limit = Number(quota.limit ?? 2);
+    const remaining = Math.max(0, Number(quota.remaining ?? 0));
+    if (quota.plan === "free") {
+      return `Gratis · Sisa ${remaining}/${limit} uji coba`;
+    }
+    return `${planName} · Sisa ${remaining}/${limit} bulan ini`;
+  }
+
+  function renderAuthAndQuota() {
+    const { authenticated, user, quota } = authState;
+
+    if (btnOpenAuth) btnOpenAuth.hidden = authenticated;
+    if (authUserPill) authUserPill.hidden = !authenticated;
+    if (btnLogout) btnLogout.hidden = !authenticated;
+
+    if (authenticated && user) {
+      if (authUserName) authUserName.textContent = user.name;
+      if (authPlanBadge) {
+        authPlanBadge.textContent = user.plan_name || PLAN_LABELS[user.plan] || "Gratis";
+        authPlanBadge.dataset.plan = user.plan || "free";
+      }
+    }
+
+    if (scannerQuotaPill && scannerQuotaText && quota) {
+      scannerQuotaText.textContent = formatQuotaSummary(quota);
+      const isEmpty = !quota.unlimited && Number(quota.remaining ?? 0) <= 0;
+      scannerQuotaPill.classList.toggle("is-empty", isEmpty);
+      scannerQuotaPill.classList.toggle("is-unlimited", Boolean(quota.unlimited));
+      if (scannerQuotaLink) {
+        scannerQuotaLink.hidden = Boolean(quota.unlimited);
+        scannerQuotaLink.textContent = isEmpty ? "Upgrade Sekarang" : "Upgrade";
+      }
+    }
+
+    if (pricingStatusText && quota) {
+      pricingStatusText.textContent = "";
+      if (authenticated && user) {
+        const strongName = document.createElement("strong");
+        strongName.textContent = user.name;
+        const strongPlan = document.createElement("strong");
+        strongPlan.textContent = quota.plan_name || "Gratis";
+        pricingStatusText.append("Masuk sebagai ", strongName, " · Paket aktif: ", strongPlan, " · ");
+        if (quota.unlimited) {
+          pricingStatusText.append("Deteksi Unlimited");
+        } else {
+          pricingStatusText.append(`Sisa ${quota.remaining}/${quota.limit} deteksi`);
+        }
+      } else {
+        const strongPlan = document.createElement("strong");
+        strongPlan.textContent = "Gratis";
+        pricingStatusText.append(
+          "Mode Tamu · Paket aktif: ",
+          strongPlan,
+          ` · Sisa ${quota.remaining ?? 2}/${quota.limit ?? 2} uji coba`
+        );
+      }
+    }
+
+    if (btnPricingAuth) {
+      btnPricingAuth.hidden = authenticated;
+    }
+
+    const activePlan = (quota && quota.plan) || "free";
+    document.querySelectorAll(".pricing-card[data-plan]").forEach((card) => {
+      const cardPlan = card.getAttribute("data-plan");
+      const isCurrent = authenticated && cardPlan === activePlan;
+      card.classList.toggle("is-current-plan", isCurrent);
+
+      const badge = card.querySelector(`[data-active-badge="${cardPlan}"]`);
+      if (badge) badge.hidden = !isCurrent;
+
+      const btn = card.querySelector(`[data-select-plan="${cardPlan}"]`);
+      if (btn) {
+        btn.disabled = isCurrent;
+        btn.textContent = isCurrent
+          ? "Paket Aktif Saat Ini"
+          : `Pilih Paket ${PLAN_LABELS[cardPlan] || cardPlan}`;
+      }
+    });
+  }
+
+  async function fetchAuthState() {
+    try {
+      const resp = await fetch("/api/auth/me", { credentials: "same-origin" });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      authState = {
+        authenticated: Boolean(data.authenticated),
+        user: data.user || null,
+        quota: data.quota || authState.quota,
+      };
+      renderAuthAndQuota();
+    } catch {
+      renderAuthAndQuota();
+    }
+  }
+
+  let authModalEl = null;
+
+  function ensureAuthModal() {
+    if (authModalEl) return authModalEl;
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "auth-modal-backdrop";
+    backdrop.id = "authModalBackdrop";
+    backdrop.hidden = true;
+    backdrop.innerHTML = `
+      <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+        <button type="button" class="auth-modal-close" id="btnCloseAuthModal" aria-label="Tutup jendela akun">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+
+        <div class="auth-modal-header">
+          <h2 class="auth-modal-title" id="authModalTitle">Masuk ke LinkGuard</h2>
+          <p class="auth-modal-subtitle" id="authModalSubtitle">Simpan akun, kuota deteksi, dan status langganan Anda.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab is-active" data-auth-tab="login" role="tab" aria-selected="true">Masuk</button>
+          <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">Daftar Akun</button>
+        </div>
+
+        <div class="auth-form-alert" id="authFormAlert" role="alert" hidden></div>
+
+        <form class="auth-form" id="authLoginForm" novalidate>
+          <div class="auth-field">
+            <label for="loginEmail">Email</label>
+            <input type="email" id="loginEmail" name="email" placeholder="nama@email.com" autocomplete="email" required>
+          </div>
+          <div class="auth-field">
+            <label for="loginPassword">Kata Sandi</label>
+            <input type="password" id="loginPassword" name="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn-auth-submit" id="btnLoginSubmit">Masuk</button>
+        </form>
+
+        <form class="auth-form" id="authRegisterForm" novalidate hidden>
+          <div class="auth-field">
+            <label for="regName">Nama Lengkap</label>
+            <input type="text" id="regName" name="name" placeholder="Nama Anda" autocomplete="name" required>
+          </div>
+          <div class="auth-field">
+            <label for="regEmail">Email</label>
+            <input type="email" id="regEmail" name="email" placeholder="nama@email.com" autocomplete="email" required>
+          </div>
+          <div class="auth-field">
+            <label for="regPassword">Kata Sandi</label>
+            <input type="password" id="regPassword" name="password" placeholder="Minimal 6 karakter" autocomplete="new-password" required>
+          </div>
+          <button type="submit" class="btn-auth-submit" id="btnRegisterSubmit">Daftar &amp; Masuk</button>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+    authModalEl = backdrop;
+
+    const closeBtn = backdrop.querySelector("#btnCloseAuthModal");
+    const loginForm = backdrop.querySelector("#authLoginForm");
+    const regForm = backdrop.querySelector("#authRegisterForm");
+    const alertEl = backdrop.querySelector("#authFormAlert");
+    const titleEl = backdrop.querySelector("#authModalTitle");
+    const tabs = backdrop.querySelectorAll("[data-auth-tab]");
+
+    const setAuthAlert = (msg) => {
+      if (!msg) {
+        alertEl.hidden = true;
+        alertEl.textContent = "";
+      } else {
+        alertEl.textContent = msg;
+        alertEl.hidden = false;
+      }
+    };
+
+    const switchTab = (mode) => {
+      const isReg = mode === "register";
+      tabs.forEach((t) => {
+        const active = t.getAttribute("data-auth-tab") === mode;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", String(active));
+      });
+      loginForm.hidden = isReg;
+      regForm.hidden = !isReg;
+      titleEl.textContent = isReg ? "Daftar Akun LinkGuard" : "Masuk ke LinkGuard";
+      setAuthAlert("");
+    };
+
+    backdrop._switchTab = switchTab;
+    backdrop._setAuthAlert = setAuthAlert;
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => switchTab(tab.getAttribute("data-auth-tab")));
+    });
+
+    closeBtn.addEventListener("click", closeAuthModal);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeAuthModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !backdrop.hidden) closeAuthModal();
+    });
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setAuthAlert("");
+      const email = backdrop.querySelector("#loginEmail").value.trim();
+      const password = backdrop.querySelector("#loginPassword").value;
+      if (!email || !password) {
+        setAuthAlert("Masukkan email dan kata sandi Anda.");
+        return;
+      }
+
+      const submitBtn = backdrop.querySelector("#btnLoginSubmit");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Memproses...";
+      try {
+        const resp = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          setAuthAlert(data.detail || "Email atau kata sandi tidak cocok.");
+          return;
+        }
+        authState = {
+          authenticated: true,
+          user: data.user,
+          quota: data.quota,
+        };
+        loginForm.reset();
+        closeAuthModal();
+        renderAuthAndQuota();
+        if (errorBox && !errorBox.hidden && authState.quota && (authState.quota.unlimited || authState.quota.remaining > 0)) {
+          clearFeedback();
+        }
+        if (pendingPlanAfterAuth) {
+          const planToActivate = pendingPlanAfterAuth;
+          pendingPlanAfterAuth = null;
+          await activatePlan(planToActivate);
+        }
+      } catch {
+        setAuthAlert("Gagal terhubung ke server. Coba lagi beberapa saat.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Masuk";
+      }
+    });
+
+    regForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setAuthAlert("");
+      const name = backdrop.querySelector("#regName").value.trim();
+      const email = backdrop.querySelector("#regEmail").value.trim();
+      const password = backdrop.querySelector("#regPassword").value;
+
+      if (name.length < 2) {
+        setAuthAlert("Nama minimal terdiri dari 2 karakter.");
+        return;
+      }
+      if (!email.includes("@")) {
+        setAuthAlert("Masukkan alamat email yang valid.");
+        return;
+      }
+      if (password.length < 6) {
+        setAuthAlert("Kata sandi minimal terdiri dari 6 karakter.");
+        return;
+      }
+
+      const submitBtn = backdrop.querySelector("#btnRegisterSubmit");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Mendaftar...";
+      try {
+        const resp = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ name, email, password }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          setAuthAlert(data.detail || "Pendaftaran gagal. Periksa kembali data Anda.");
+          return;
+        }
+        authState = {
+          authenticated: true,
+          user: data.user,
+          quota: data.quota,
+        };
+        regForm.reset();
+        closeAuthModal();
+        renderAuthAndQuota();
+        if (errorBox && !errorBox.hidden && authState.quota && (authState.quota.unlimited || authState.quota.remaining > 0)) {
+          clearFeedback();
+        }
+        if (pendingPlanAfterAuth) {
+          const planToActivate = pendingPlanAfterAuth;
+          pendingPlanAfterAuth = null;
+          await activatePlan(planToActivate);
+        }
+      } catch {
+        setAuthAlert("Gagal terhubung ke server. Coba lagi beberapa saat.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Daftar & Masuk";
+      }
+    });
+
+    return backdrop;
+  }
+
+  function openAuthModal(mode = "login", subtitleText = "") {
+    const modal = ensureAuthModal();
+    modal._switchTab(mode);
+    const subEl = modal.querySelector("#authModalSubtitle");
+    if (subEl) {
+      subEl.textContent =
+        subtitleText || "Simpan akun, kuota deteksi, dan status langganan Anda.";
+    }
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    const firstInput = modal.querySelector(mode === "register" ? "#regName" : "#loginEmail");
+    if (firstInput) setTimeout(() => firstInput.focus(), 60);
+  }
+
+  function closeAuthModal() {
+    if (!authModalEl) return;
+    authModalEl.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  async function handleLogout() {
+    try {
+      const resp = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const data = await resp.json().catch(() => ({}));
+      authState = {
+        authenticated: false,
+        user: null,
+        quota: data.quota || {
+          plan: "free",
+          plan_name: "Gratis",
+          limit: 2,
+          used: 0,
+          remaining: 2,
+          unlimited: false,
+          is_guest: true,
+        },
+      };
+      renderAuthAndQuota();
+      showPricingFeedback("Anda berhasil keluar dari akun.", "info");
+    } catch {
+      // ignore
+    }
+  }
+
+  function showPricingFeedback(message, tone = "success", verifyOrderId = null) {
+    if (!pricingFeedback) return;
+    pricingFeedback.textContent = "";
+    const msgSpan = document.createElement("span");
+    msgSpan.textContent = message;
+    pricingFeedback.appendChild(msgSpan);
+
+    if (verifyOrderId) {
+      const verifyBtn = document.createElement("button");
+      verifyBtn.type = "button";
+      verifyBtn.className = "btn-verify-payment";
+      verifyBtn.textContent = "Cek Status Pembayaran";
+      verifyBtn.addEventListener("click", () => verifyMidtransOrder(verifyOrderId));
+      pricingFeedback.appendChild(verifyBtn);
+    }
+
+    pricingFeedback.className = `pricing-feedback is-${tone}`;
+    pricingFeedback.hidden = false;
+  }
+
+  let snapScriptPromise = null;
+
+  function loadMidtransSnap(snapJsUrl, clientKey) {
+    if (window.snap && typeof window.snap.pay === "function") {
+      return Promise.resolve();
+    }
+    if (snapScriptPromise) return snapScriptPromise;
+
+    snapScriptPromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector("script[data-midtrans-snap]");
+      if (existing) {
+        existing.addEventListener("load", () => resolve(), { once: true });
+        existing.addEventListener("error", () => reject(new Error("Gagal memuat Midtrans Snap.")), { once: true });
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = snapJsUrl;
+      script.setAttribute("data-client-key", clientKey);
+      script.setAttribute("data-midtrans-snap", "true");
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        snapScriptPromise = null;
+        reject(new Error("Gagal memuat skrip pembayaran Midtrans Snap."));
+      };
+      document.head.appendChild(script);
+    });
+
+    return snapScriptPromise;
+  }
+
+  async function verifyMidtransOrder(orderId) {
+    showPricingFeedback("Memverifikasi status pembayaran ke Midtrans...", "info");
+    try {
+      const resp = await fetch("/api/payment/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ order_id: orderId }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showPricingFeedback(data.detail || "Gagal memverifikasi status pembayaran.", "error", orderId);
+        return;
+      }
+
+      if (data.status === "paid") {
+        authState = {
+          authenticated: true,
+          user: data.user,
+          quota: data.quota,
+        };
+        renderAuthAndQuota();
+        showPricingFeedback(data.message || "Pembayaran berhasil dan paket langganan kini aktif!", "success");
+      } else if (data.status === "pending") {
+        showPricingFeedback(
+          data.message || "Pembayaran masih berstatus pending. Selesaikan pembayaran di Midtrans lalu cek kembali.",
+          "info",
+          orderId
+        );
+      } else {
+        showPricingFeedback(data.message || "Pembayaran tidak berhasil atau dibatalkan.", "error");
+        renderAuthAndQuota();
+      }
+    } catch {
+      showPricingFeedback("Gagal terhubung ke server untuk verifikasi pembayaran.", "error", orderId);
+    }
+  }
+
+  async function activatePlan(planId) {
+    if (!authState.authenticated) {
+      pendingPlanAfterAuth = planId;
+      openAuthModal(
+        "login",
+        `Masuk atau daftar akun terlebih dahulu untuk membeli paket ${PLAN_LABELS[planId] || planId}.`
+      );
+      return;
+    }
+
+    const btn = document.querySelector(`[data-select-plan="${planId}"]`);
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Menyiapkan pembayaran...";
+    }
+
+    try {
+      const resp = await fetch("/api/payment/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ plan: planId }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showPricingFeedback(data.detail || "Gagal membuat transaksi Midtrans.", "error");
+        renderAuthAndQuota();
+        return;
+      }
+
+      const { order_id: orderId, snap_token: snapToken, redirect_url: redirectUrl, client_key: clientKey, snap_js_url: snapJsUrl } = data;
+
+      try {
+        await loadMidtransSnap(snapJsUrl, clientKey);
+      } catch {
+        // Fallback to Midtrans hosted payment page if Snap popup script is blocked
+        if (redirectUrl) {
+          window.open(redirectUrl, "_blank", "noopener,noreferrer");
+          showPricingFeedback(
+            `Halaman pembayaran Midtrans dibuka di tab baru (Order: ${orderId}). Setelah selesai membayar, klik tombol verifikasi.`,
+            "info",
+            orderId
+          );
+          renderAuthAndQuota();
+          return;
+        }
+        throw new Error("Midtrans Snap tidak dapat dimuat.");
+      }
+
+      renderAuthAndQuota();
+
+      window.snap.pay(snapToken, {
+        onSuccess: async () => {
+          await verifyMidtransOrder(orderId);
+        },
+        onPending: () => {
+          showPricingFeedback(
+            `Menunggu pembayaran selesai (Order: ${orderId}). Setelah melunasi di Midtrans Sandbox Simulator, klik tombol verifikasi.`,
+            "info",
+            orderId
+          );
+        },
+        onError: () => {
+          showPricingFeedback("Pembayaran gagal diproses oleh Midtrans. Silakan coba lagi.", "error");
+        },
+        onClose: () => {
+          showPricingFeedback(
+            `Jendela pembayaran ditutup. Jika Anda sudah membayar (Order: ${orderId}), klik tombol di samping untuk cek status.`,
+            "info",
+            orderId
+          );
+        },
+      });
+    } catch (err) {
+      showPricingFeedback(
+        (err && err.message) || "Gagal terhubung ke server pembayaran. Silakan coba lagi.",
+        "error"
+      );
+      renderAuthAndQuota();
+    }
+  }
+
+  if (btnOpenAuth) {
+    btnOpenAuth.addEventListener("click", () => {
+      pendingPlanAfterAuth = null;
+      openAuthModal("login");
+    });
+  }
+
+  if (btnPricingAuth) {
+    btnPricingAuth.addEventListener("click", () => {
+      pendingPlanAfterAuth = null;
+      openAuthModal("login");
+    });
+  }
+
+  if (btnErrorLogin) {
+    btnErrorLogin.addEventListener("click", () => {
+      pendingPlanAfterAuth = null;
+      openAuthModal("login");
+    });
+  }
+
+  if (btnLogout) {
+    btnLogout.addEventListener("click", handleLogout);
+  }
+
+  document.querySelectorAll("[data-select-plan]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const planId = btn.getAttribute("data-select-plan");
+      if (planId) activatePlan(planId);
+    });
+  });
+
+  fetchAuthState();
 
   // Staggered Fade-Up Scroll Reveal across all pages (/, /modus, /tentang-kami)
   function initScrollReveal() {
@@ -907,18 +1498,21 @@ document.addEventListener("DOMContentLoaded", () => {
       { container: "#faq", items: [".faq-header"], stepMs: 0 },
       { container: ".faq-list", items: [".faq-item"], stepMs: 65 },
       { container: "#merek-terpantau", items: [".brand-marquee-lead", ".brand-marquee"], stepMs: 90 },
-      // Modus Penipuan (/modus)
-      { container: ".page-intro-band", items: [".section-header-left"], stepMs: 0 },
+      // Modus Penipuan & Tentang Kami intro
+      { container: ".page-intro-band", items: [".section-header-left", ".section-header-center"], stepMs: 0 },
       { container: ".url-guide-sample", items: [".ug-part"], stepMs: 75 },
       { container: ".url-guide-banner", items: [".url-guide-takeaway"], stepMs: 0 },
       { container: ".section-modus-list", items: [".section-header-left"], stepMs: 0 },
       { container: ".modus-ledger", items: [".modus-row"], stepMs: 90 },
+      // Langganan (/langganan)
+      { container: ".pricing-intro-band", items: [".pricing-status-bar"], stepMs: 80 },
+      { container: ".pricing-grid", items: [".pricing-card"], stepMs: 90 },
+      { container: ".section-pricing", items: [".pricing-free-note"], stepMs: 0 },
       // Tentang Kami (/tentang-kami)
-      { container: ".about-highlight-bar", items: [".about-highlight-item"], stepMs: 85 },
       { container: ".section-about-pillars", items: [".section-header-left"], stepMs: 0 },
       { container: ".about-grid", items: [".about-card"], stepMs: 90 },
-      { container: ".section-about-tech", items: [".section-header-left"], stepMs: 0 },
-      { container: ".about-tech-grid", items: [".about-tech-card"], stepMs: 90 },
+      { container: "#tim-kami", items: [".team-header"], stepMs: 0 },
+      { container: ".team-cards-grid", items: [".team-hanger"], stepMs: 90 },
       // Shared Footer
       { container: ".site-footer", items: [".footer-top", ".footer-bottom"], stepMs: 90 },
     ];
@@ -1050,6 +1644,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
+  // Interactive 3D flip for team lanyard cards on /tentang-kami
+  document.querySelectorAll(".team-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const flipped = card.classList.toggle("is-flipped");
+      card.setAttribute("aria-pressed", String(flipped));
+    });
+  });
 
   initScrollReveal();
 

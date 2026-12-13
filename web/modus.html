@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20261206-18">
+  <link rel="stylesheet" href="/static/style.css?v=20261213-8">
 </head>
 
 <body>
@@ -33,15 +33,19 @@
         <ul class="nav-links">
           <li><a href="/#scanner">Cek Link</a></li>
           <li><a href="/modus" class="is-active" aria-current="page">Modus Penipuan</a></li>
-          <li><a href="/#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/langganan">Langganan</a></li>
           <li><a href="/tentang-kami">Tentang Kami</a></li>
         </ul>
       </nav>
 
       <div class="header-actions">
-        <div class="system-status" id="systemStatus" aria-live="polite">
-          <span class="status-indicator" id="statusIndicator" aria-hidden="true"></span>
-          <span id="headerVersionText">Sistem Aktif · v1.0.0</span>
+        <div class="auth-controls" id="authHeaderControls">
+          <button type="button" class="btn-auth-login" id="btnOpenAuth">Masuk</button>
+          <div class="auth-user-pill" id="authUserPill" hidden>
+            <span class="auth-user-name" id="authUserName"></span>
+            <span class="auth-plan-badge" id="authPlanBadge">Gratis</span>
+          </div>
+          <button type="button" class="btn-auth-logout" id="btnLogout" hidden>Keluar</button>
         </div>
 
         <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileNav"
@@ -61,7 +65,7 @@
         <ul class="mobile-nav-links">
           <li><a href="/#scanner">Cek Link</a></li>
           <li><a href="/modus" class="is-active" aria-current="page">Modus Penipuan</a></li>
-          <li><a href="/#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/langganan">Langganan</a></li>
           <li><a href="/tentang-kami">Tentang Kami</a></li>
         </ul>
       </div>
@@ -320,7 +324,7 @@
         <nav class="footer-nav" aria-label="Tautan footer">
           <a href="/#scanner">Cek Link</a>
           <a href="/modus">Modus Penipuan</a>
-          <a href="/#cara-kerja">Cara Kerja</a>
+          <a href="/langganan">Langganan</a>
           <a href="/tentang-kami">Tentang Kami</a>
         </nav>
       </div>
@@ -332,7 +336,7 @@
     </div>
   </footer>
 
-  <script src="/static/app.js?v=20261206-7"></script>
+  <script src="/static/app.js?v=20261213-3"></script>
 </body>
 
 </html>

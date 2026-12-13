@@ -19,6 +19,8 @@ htmlcov/
 
 # Caches & Temporary
 data/processed/.tld_cache/
+data/linkguard_accounts.db
+.env
 test_write.txt
 
 # IDE & OS

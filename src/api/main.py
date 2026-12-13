@@ -6,16 +6,42 @@ from contextlib import asynccontextmanager
 import json
 import logging
 from pathlib import Path
+import secrets
+import time
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from src.api.auth_store import (
+    GUEST_COOKIE_NAME,
+    PAID_PLAN_IDS,
+    PLANS,
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_DAYS,
+    auth_store,
+)
+from src.api.midtrans import (
+    create_snap_transaction,
+    fetch_transaction_status,
+    get_midtrans_config,
+    is_paid_status,
+    verify_webhook_signature,
+)
 from src.api.rate_limiter import limiter
-from src.api.schemas import CheckRequest, CheckResponse, ModelInfoResponse
+from src.api.schemas import (
+    CheckRequest,
+    CheckResponse,
+    CreatePaymentRequest,
+    LoginRequest,
+    ModelInfoResponse,
+    RegisterRequest,
+    SelectPlanRequest,
+    VerifyPaymentRequest,
+)
 from src.features.reasons import generate_reasons
 from src.model.predictor import PhishGuardModel
 
@@ -106,6 +132,303 @@ def health_check() -> dict[str, Any]:
     }
 
 
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=SESSION_TTL_DAYS * 24 * 60 * 60,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+
+
+def _set_guest_cookie(response: Response, guest_id: str) -> None:
+    response.set_cookie(
+        key=GUEST_COOKIE_NAME,
+        value=guest_id,
+        max_age=365 * 24 * 60 * 60,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+
+
+@app.post("/api/auth/register")
+def register_account(payload: RegisterRequest, response: Response) -> dict[str, Any]:
+    """Register a new LinkGuard user account (defaults to free 2x trial plan) and sign in."""
+    email = payload.email.strip().lower()
+    if "@" not in email or "." not in email.split("@", 1)[-1]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format alamat email tidak valid.",
+        )
+    try:
+        user, quota, token = auth_store.register_user(payload.name, email, payload.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+    _set_session_cookie(response, token)
+    return {
+        "authenticated": True,
+        "user": user,
+        "quota": quota,
+        "plans": list(PLANS.values()),
+    }
+
+
+@app.post("/api/auth/login")
+def login_account(payload: LoginRequest, response: Response) -> dict[str, Any]:
+    """Authenticate an existing LinkGuard account and issue a session cookie."""
+    result = auth_store.authenticate_user(payload.email, payload.password)
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Email atau kata sandi salah.",
+        )
+
+    user, quota, token = result
+    _set_session_cookie(response, token)
+    return {
+        "authenticated": True,
+        "user": user,
+        "quota": quota,
+        "plans": list(PLANS.values()),
+    }
+
+
+@app.post("/api/auth/logout")
+def logout_account(request: Request, response: Response) -> dict[str, Any]:
+    """Revoke the current session token and return guest quota state."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    auth_store.delete_session(token)
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+
+    guest_id, guest_quota = auth_store.get_guest_quota(request.cookies.get(GUEST_COOKIE_NAME))
+    _set_guest_cookie(response, guest_id)
+    return {
+        "authenticated": False,
+        "user": None,
+        "quota": guest_quota,
+    }
+
+
+@app.get("/api/auth/me")
+def get_current_account(request: Request, response: Response) -> dict[str, Any]:
+    """Return current logged-in account and remaining scan quota (or guest trial quota)."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    session_info = auth_store.get_user_by_session(token)
+    if session_info is not None:
+        user, quota = session_info
+        return {
+            "authenticated": True,
+            "user": user,
+            "quota": quota,
+            "plans": list(PLANS.values()),
+        }
+
+    guest_id, guest_quota = auth_store.get_guest_quota(request.cookies.get(GUEST_COOKIE_NAME))
+    _set_guest_cookie(response, guest_id)
+    return {
+        "authenticated": False,
+        "user": None,
+        "quota": guest_quota,
+        "plans": list(PLANS.values()),
+    }
+
+
+@app.post("/api/subscription/select")
+def select_subscription_plan(payload: SelectPlanRequest, request: Request) -> dict[str, Any]:
+    """Activate a monthly subscription plan (Plus, Pro, or Ultra) for the signed-in user."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    session_info = auth_store.get_user_by_session(token)
+    if session_info is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Silakan masuk atau daftar akun terlebih dahulu untuk mengaktifkan langganan.",
+        )
+
+    user, _ = session_info
+    try:
+        updated_user, updated_quota = auth_store.select_plan(int(user["id"]), payload.plan)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    return {
+        "authenticated": True,
+        "user": updated_user,
+        "quota": updated_quota,
+        "message": f"Paket {updated_user['plan_name']} berhasil diaktifkan untuk akun Anda.",
+    }
+
+
+@app.get("/api/payment/config")
+def get_payment_config() -> dict[str, Any]:
+    """Expose non-secret Midtrans client configuration for frontend Snap popup."""
+    cfg = get_midtrans_config()
+    return {
+        "enabled": cfg["configured"],
+        "is_production": cfg["is_production"],
+        "client_key": cfg["client_key"],
+        "snap_js_url": cfg["snap_js_url"],
+    }
+
+
+@app.post("/api/payment/create")
+def create_midtrans_payment(payload: CreatePaymentRequest, request: Request) -> dict[str, Any]:
+    """Create a Midtrans Snap Sandbox/Production transaction for a subscription tier."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    session_info = auth_store.get_user_by_session(token)
+    if session_info is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Silakan masuk atau daftar akun terlebih dahulu sebelum melakukan pembayaran.",
+        )
+
+    plan_id = payload.plan.strip().lower()
+    if plan_id not in PAID_PLAN_IDS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Paket langganan tidak valid. Pilih Plus, Pro, atau Ultra.",
+        )
+
+    cfg = get_midtrans_config()
+    if not cfg["configured"]:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Gateway pembayaran Midtrans belum dikonfigurasi pada server.",
+        )
+
+    user, _ = session_info
+    plan_meta = PLANS[plan_id]
+    amount = int(plan_meta["price_idr"])
+    order_id = f"LG-{plan_id.upper()}-{user['id']}-{int(time.time())}-{secrets.token_hex(3)}"
+
+    try:
+        snap = create_snap_transaction(
+            order_id=order_id,
+            amount=amount,
+            plan_id=plan_id,
+            plan_name=plan_meta["name"],
+            customer_name=user["name"],
+            customer_email=user["email"],
+        )
+    except RuntimeError as exc:
+        logger.error("Midtrans create transaction failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+    auth_store.create_transaction(
+        order_id=order_id,
+        user_id=int(user["id"]),
+        plan_id=plan_id,
+        amount=amount,
+        snap_token=snap["token"],
+    )
+
+    return {
+        "order_id": order_id,
+        "plan": plan_id,
+        "plan_name": plan_meta["name"],
+        "amount": amount,
+        "snap_token": snap["token"],
+        "redirect_url": snap["redirect_url"],
+        "client_key": cfg["client_key"],
+        "snap_js_url": cfg["snap_js_url"],
+    }
+
+
+@app.post("/api/payment/verify")
+def verify_midtrans_payment(payload: VerifyPaymentRequest, request: Request) -> dict[str, Any]:
+    """Verify transaction status directly against Midtrans Core API and activate plan if paid."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    session_info = auth_store.get_user_by_session(token)
+    if session_info is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Silakan masuk ke akun Anda untuk memverifikasi pembayaran.",
+        )
+
+    user, current_quota = session_info
+    tx = auth_store.get_transaction(payload.order_id.strip())
+    if tx is None or int(tx["user_id"]) != int(user["id"]):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data transaksi tidak ditemukan untuk akun ini.",
+        )
+
+    try:
+        midtrans_status = fetch_transaction_status(tx["order_id"])
+    except RuntimeError as exc:
+        logger.error("Midtrans status check failed for %s: %s", tx["order_id"], exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+    tx_status = str(midtrans_status.get("transaction_status") or "pending").lower()
+    fraud_status = str(midtrans_status.get("fraud_status") or "").lower()
+
+    if is_paid_status(tx_status, fraud_status):
+        activated = auth_store.mark_transaction_paid(tx["order_id"])
+        if activated is not None:
+            updated_user, updated_quota = activated
+            return {
+                "status": "paid",
+                "transaction_status": tx_status,
+                "order_id": tx["order_id"],
+                "user": updated_user,
+                "quota": updated_quota,
+                "message": f"Pembayaran berhasil! Paket {updated_user['plan_name']} kini aktif di akun Anda.",
+            }
+
+    if tx_status in {"deny", "cancel", "expire", "failure"}:
+        auth_store.update_transaction_status(tx["order_id"], tx_status)
+        return {
+            "status": "failed",
+            "transaction_status": tx_status,
+            "order_id": tx["order_id"],
+            "user": user,
+            "quota": current_quota,
+            "message": f"Transaksi tidak berhasil ({tx_status}). Silakan coba pilih paket kembali.",
+        }
+
+    return {
+        "status": "pending",
+        "transaction_status": tx_status,
+        "order_id": tx["order_id"],
+        "user": user,
+        "quota": current_quota,
+        "message": "Pembayaran masih menunggu penyelesaian. Selesaikan pembayaran lalu klik Cek Status Pembayaran.",
+    }
+
+
+@app.post("/api/payment/webhook")
+async def midtrans_webhook(request: Request) -> dict[str, Any]:
+    """Handle asynchronous Midtrans Payment Notification webhook with SHA-512 verification."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Payload webhook tidak valid.")
+
+    order_id = str(body.get("order_id") or "")
+    status_code = str(body.get("status_code") or "")
+    gross_amount = str(body.get("gross_amount") or "")
+    signature_key = str(body.get("signature_key") or "")
+    tx_status = str(body.get("transaction_status") or "").lower()
+    fraud_status = str(body.get("fraud_status") or "").lower()
+
+    if not verify_webhook_signature(order_id, status_code, gross_amount, signature_key):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Signature Midtrans tidak valid.")
+
+    tx = auth_store.get_transaction(order_id)
+    if tx is None:
+        return {"status": "ignored", "order_id": order_id}
+
+    if is_paid_status(tx_status, fraud_status):
+        auth_store.mark_transaction_paid(order_id)
+    elif tx_status in {"deny", "cancel", "expire", "failure"}:
+        auth_store.update_transaction_status(order_id, tx_status)
+
+    return {"status": "ok", "order_id": order_id}
+
+
 @app.get("/api/model-info", response_model=ModelInfoResponse)
 def get_model_info():
     """Return detailed metadata, hyperparameters, and test metrics of active model."""
@@ -140,7 +463,7 @@ def sanitize_url_for_logging(url_str: str) -> str:
 
 
 @app.post("/api/check", response_model=CheckResponse)
-def check_url(payload: CheckRequest, request: Request):
+def check_url(payload: CheckRequest, request: Request, response: Response):
     """
     Check if a given URL is phishing or legitimate based on lexical & host features.
     Does NOT open or download the target page (safe from SSRF).
@@ -153,6 +476,43 @@ def check_url(payload: CheckRequest, request: Request):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Model belum siap dimuat.",
         )
+
+    # Check account / guest quota before running inference
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+    session_info = auth_store.get_user_by_session(session_token)
+    is_web_client = (
+        request.headers.get("x-linkguard-client", "").lower() == "web"
+        or GUEST_COOKIE_NAME in request.cookies
+    )
+
+    active_user_id: int | None = None
+    active_guest_id: str | None = None
+    if session_info is not None:
+        active_user_id = int(session_info[0]["id"])
+        allowed, current_quota = auth_store.check_user_can_scan(active_user_id)
+        if not allowed:
+            plan_name = current_quota["plan_name"]
+            limit_val = current_quota["limit"]
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Batas deteksi paket {plan_name} ({limit_val}x) sudah habis. "
+                    "Upgrade paket langganan Anda untuk melanjutkan pemeriksaan link."
+                ),
+            )
+    elif is_web_client:
+        allowed, active_guest_id, _ = auth_store.check_guest_can_scan(
+            request.cookies.get(GUEST_COOKIE_NAME)
+        )
+        _set_guest_cookie(response, active_guest_id)
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "Batas uji coba gratis (2 kali deteksi) sudah habis. "
+                    "Masuk dan pilih paket langganan untuk melanjutkan pemeriksaan link."
+                ),
+            )
 
     raw_url = payload.url
 
@@ -249,6 +609,14 @@ def check_url(payload: CheckRequest, request: Request):
         "bukan jaminan mutlak. Jangan memasukkan data rahasia atau kredensial pada situs yang mencurigakan."
     )
 
+    # 6. Consume scan quota on successful inference
+    updated_quota: dict[str, Any] | None = None
+    if active_user_id is not None:
+        updated_quota = auth_store.consume_user_scan(active_user_id)
+    elif active_guest_id is not None:
+        updated_quota = auth_store.consume_guest_scan(active_guest_id)
+        _set_guest_cookie(response, active_guest_id)
+
     return CheckResponse(
         url=clean_url,
         label=label,
@@ -257,6 +625,7 @@ def check_url(payload: CheckRequest, request: Request):
         reasons=reasons,
         model_version=model_version,
         disclaimer=disclaimer,
+        quota=updated_quota,
     )
 
 
@@ -284,6 +653,11 @@ if WEB_DIR.exists() and (WEB_DIR / "index.html").exists():
     def serve_frontend_modus():
         """Serve the Indonesian phishing modus education page."""
         return _serve_html_page("modus.html")
+
+    @app.get("/langganan", include_in_schema=False)
+    def serve_frontend_pricing():
+        """Serve the subscription plans page."""
+        return _serve_html_page("langganan.html")
 
     @app.get("/tentang-kami", include_in_schema=False)
     def serve_frontend_about():

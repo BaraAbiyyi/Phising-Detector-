@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-12-06T07:24:42.123Z",
         "reason": "agent triage: false positive because /static/style.css defines 2.125rem h1 vs 1rem body"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "web/langganan.html"
+        ],
+        "createdAt": "2026-12-13T12:08:00.000Z",
+        "reason": "agent triage: false positive because /static/style.css defines 2.5rem h1 (.about-page-title) vs 1rem body"
       }
     ]
   }

@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20261206-18">
+  <link rel="stylesheet" href="/static/style.css?v=20261213-8">
 </head>
 
 <body>
@@ -33,15 +33,19 @@
         <ul class="nav-links">
           <li><a href="/#scanner">Cek Link</a></li>
           <li><a href="/modus">Modus Penipuan</a></li>
-          <li><a href="/#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/langganan">Langganan</a></li>
           <li><a href="/tentang-kami" class="is-active" aria-current="page">Tentang Kami</a></li>
         </ul>
       </nav>
 
       <div class="header-actions">
-        <div class="system-status" id="systemStatus" aria-live="polite">
-          <span class="status-indicator" id="statusIndicator" aria-hidden="true"></span>
-          <span id="headerVersionText">Sistem Aktif · v1.0.0</span>
+        <div class="auth-controls" id="authHeaderControls">
+          <button type="button" class="btn-auth-login" id="btnOpenAuth">Masuk</button>
+          <div class="auth-user-pill" id="authUserPill" hidden>
+            <span class="auth-user-name" id="authUserName"></span>
+            <span class="auth-plan-badge" id="authPlanBadge">Gratis</span>
+          </div>
+          <button type="button" class="btn-auth-logout" id="btnLogout" hidden>Keluar</button>
         </div>
 
         <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileNav"
@@ -61,7 +65,7 @@
         <ul class="mobile-nav-links">
           <li><a href="/#scanner">Cek Link</a></li>
           <li><a href="/modus">Modus Penipuan</a></li>
-          <li><a href="/#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/langganan">Langganan</a></li>
           <li><a href="/tentang-kami" class="is-active" aria-current="page">Tentang Kami</a></li>
         </ul>
       </div>
@@ -72,28 +76,13 @@
     <!-- Page Intro Band -->
     <section class="page-intro-band" aria-labelledby="aboutHeading">
       <div class="container">
-        <div class="section-header-left">
-          <h1 class="page-title" id="aboutHeading">Tentang LinkGuard</h1>
-          <p class="section-desc">
+        <div class="section-header-center">
+          <h1 class="page-title about-page-title" id="aboutHeading">Tentang Link<span class="about-title-accent">Guard</span></h1>
+          <p class="section-desc about-page-desc">
             LinkGuard adalah alat bantu pemeriksa keamanan tautan dan edukasi anti-phishing untuk membantu pengguna di
             Indonesia memverifikasi link mencurigakan secara cepat, aman tanpa membuka situs tujuan, dan mudah
             dipahami.
           </p>
-        </div>
-
-        <div class="about-highlight-bar" aria-label="Ringkasan kemampuan utama LinkGuard">
-          <div class="about-highlight-item">
-            <span class="about-highlight-value">49 Sinyal</span>
-            <span class="about-highlight-label">Fitur lexical, struktur host, kemiripan merek &amp; kata sensitif</span>
-          </div>
-          <div class="about-highlight-item">
-            <span class="about-highlight-value">Zero-SSRF</span>
-            <span class="about-highlight-label">Tidak pernah membuka, ping, atau mengunduh situs tujuan</span>
-          </div>
-          <div class="about-highlight-item">
-            <span class="about-highlight-value">Tanpa Simpan</span>
-            <span class="about-highlight-label">URL hanya diproses sementara di memori untuk menjaga privasi</span>
-          </div>
         </div>
       </div>
     </section>
@@ -194,45 +183,270 @@
       </div>
     </section>
 
-    <!-- Technology Overview -->
-    <section class="section-band section-about-tech" aria-labelledby="techHeading">
+    <!-- Team Showcase: Hanging Lanyard Cards -->
+    <section class="section-band section-team" id="tim-kami" aria-labelledby="teamHeading">
       <div class="container">
-        <div class="section-header-left">
-          <h2 class="section-title" id="techHeading">Teknologi yang Digunakan</h2>
-          <p class="section-desc">
-            Kombinasi pembelajaran mesin tabular dan aturan validasi ketat untuk menghasilkan penilaian cepat dan
-            terukur.
-          </p>
+        <div class="team-header">
+          <h2 class="team-heading" id="teamHeading">
+            Kenali tim<br>
+            di balik Link<span class="team-heading-accent">Guard.</span>
+          </h2>
+          <div class="team-header-aside">
+            <p class="team-header-desc">
+              Beragam keahlian, satu tujuan yang sama: membangun pelindung tautan yang aman dan mudah digunakan.
+            </p>
+            <span class="team-count-tag">04 ANGGOTA · SATU TIM</span>
+          </div>
         </div>
 
-        <div class="about-tech-grid">
-          <div class="about-tech-card">
-            <span class="about-tech-tag">Machine Learning</span>
-            <h3>Model LightGBM Terkalibrasi</h3>
-            <p>
-              Menggunakan <code>Tuned_LightGBM</code> yang dilatih pada <strong>7.550</strong> URL dan diuji pada
-              <strong>1.690</strong> sampel domain terpisah via <code>StratifiedGroupKFold</code> agar evaluasi tetap
-              objektif.
-            </p>
-          </div>
+        <div class="team-stage">
+          <!-- Subtle catenary hanging wire -->
+          <svg class="team-wire-svg" viewBox="0 0 1120 44" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <path d="M 36 12 Q 560 36 1084 12" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
 
-          <div class="about-tech-card">
-            <span class="about-tech-tag">Ekstraksi Fitur</span>
-            <h3>49 Sinyal Lexical &amp; Merek</h3>
-            <p>
-              Mengukur entropi karakter, panjang subdomain, jarak edit Levenshtein terhadap <strong>32 merek</strong>
-              lokal maupun global, serta kamus kata sensitif dwibahasa Indonesia–Inggris.
-            </p>
-          </div>
+          <div class="team-cards-grid">
+            <!-- Member #01: Bara Abbiyi -->
+            <div class="team-hanger team-hanger-1">
+              <span class="team-string" aria-hidden="true"></span>
+              <span class="team-clip" aria-hidden="true"></span>
+              <button type="button" class="team-card" aria-pressed="false"
+                aria-label="Bara Abbiyi, Backend Developer. Klik untuk melihat detail peran.">
+                <span class="team-card-inner">
+                  <span class="team-card-face team-card-front">
+                    <span class="team-card-meta">
+                      <span>TIM · LINKGUARD</span>
+                      <span class="team-card-num">#01</span>
+                    </span>
+                    <span class="team-photo-frame">
+                      <img src="/static/images/team/bara-abbiyi.jpg" alt="Foto Bara Abbiyi" class="team-photo"
+                        width="240" height="240" loading="lazy" decoding="async">
+                    </span>
+                    <span class="team-identity">
+                      <span class="team-name">Bara Abbiyi</span>
+                      <span class="team-role">Backend Developer</span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>LIHAT PROFIL</span>
+                      <span class="team-foot-btn" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="7" y1="17" x2="17" y2="7" />
+                          <polyline points="7 7 17 7 17 17" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
 
-          <div class="about-tech-card">
-            <span class="about-tech-tag">Backend &amp; Keamanan</span>
-            <h3>FastAPI &amp; Proteksi Input</h3>
-            <p>
-              Didukung REST API <strong>FastAPI</strong> dengan validasi panjang dan skema URL, perlindungan XSS pada
-              tampilan tautan, serta pembatasan laju permintaan (60 req/menit per IP).
-            </p>
+                  <span class="team-card-face team-card-back">
+                    <span class="team-card-meta">
+                      <span class="team-back-role">Backend Developer</span>
+                      <span class="team-card-num">#01</span>
+                    </span>
+                    <span class="team-back-body">
+                      <span class="team-name">Bara Abbiyi</span>
+                      <span class="team-back-bio">
+                        Merancang layanan API FastAPI, integrasi model deteksi phishing, serta validasi keamanan dan
+                        kecepatan analisis tautan.
+                      </span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>KLIK UNTUK KEMBALI</span>
+                      <span class="team-foot-btn team-foot-btn-blue" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="9 14 4 9 9 4" />
+                          <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <!-- Member #02: Agil Syech -->
+            <div class="team-hanger team-hanger-2">
+              <span class="team-string" aria-hidden="true"></span>
+              <span class="team-clip" aria-hidden="true"></span>
+              <button type="button" class="team-card" aria-pressed="false"
+                aria-label="Agil Syech, Project Manager. Klik untuk melihat detail peran.">
+                <span class="team-card-inner">
+                  <span class="team-card-face team-card-front">
+                    <span class="team-card-meta">
+                      <span>TIM · LINKGUARD</span>
+                      <span class="team-card-num">#02</span>
+                    </span>
+                    <span class="team-photo-frame">
+                      <img src="/static/images/team/agil-syech.jpg" alt="Foto Agil Syech" class="team-photo"
+                        width="240" height="240" loading="lazy" decoding="async">
+                    </span>
+                    <span class="team-identity">
+                      <span class="team-name">Agil Syech</span>
+                      <span class="team-role">Project Manager</span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>LIHAT PROFIL</span>
+                      <span class="team-foot-btn" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="7" y1="17" x2="17" y2="7" />
+                          <polyline points="7 7 17 7 17 17" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+
+                  <span class="team-card-face team-card-back">
+                    <span class="team-card-meta">
+                      <span class="team-back-role">Project Manager</span>
+                      <span class="team-card-num">#02</span>
+                    </span>
+                    <span class="team-back-body">
+                      <span class="team-name">Agil Syech</span>
+                      <span class="team-back-bio">
+                        Mengoordinasikan arah produk, jadwal pengembangan, prioritas fitur, dan kolaborasi seluruh tim
+                        LinkGuard.
+                      </span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>KLIK UNTUK KEMBALI</span>
+                      <span class="team-foot-btn team-foot-btn-blue" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="9 14 4 9 9 4" />
+                          <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <!-- Member #03: Sigit Pratama -->
+            <div class="team-hanger team-hanger-3">
+              <span class="team-string" aria-hidden="true"></span>
+              <span class="team-clip" aria-hidden="true"></span>
+              <button type="button" class="team-card" aria-pressed="false"
+                aria-label="Sigit Pratama, Quality Assurance. Klik untuk melihat detail peran.">
+                <span class="team-card-inner">
+                  <span class="team-card-face team-card-front">
+                    <span class="team-card-meta">
+                      <span>TIM · LINKGUARD</span>
+                      <span class="team-card-num">#03</span>
+                    </span>
+                    <span class="team-photo-frame">
+                      <img src="/static/images/team/sigit-pratama.jpg" alt="Foto Sigit Pratama" class="team-photo"
+                        width="240" height="240" loading="lazy" decoding="async">
+                    </span>
+                    <span class="team-identity">
+                      <span class="team-name">Sigit Pratama</span>
+                      <span class="team-role">Quality Assurance</span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>LIHAT PROFIL</span>
+                      <span class="team-foot-btn" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="7" y1="17" x2="17" y2="7" />
+                          <polyline points="7 7 17 7 17 17" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+
+                  <span class="team-card-face team-card-back">
+                    <span class="team-card-meta">
+                      <span class="team-back-role">Quality Assurance</span>
+                      <span class="team-card-num">#03</span>
+                    </span>
+                    <span class="team-back-body">
+                      <span class="team-name">Sigit Pratama</span>
+                      <span class="team-back-bio">
+                        Memastikan keandalan fitur, pengujian skenario keamanan URL, validasi API, serta konsistensi
+                        tampilan lintas perangkat.
+                      </span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>KLIK UNTUK KEMBALI</span>
+                      <span class="team-foot-btn team-foot-btn-blue" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="9 14 4 9 9 4" />
+                          <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <!-- Member #04: Arif Nur Syifa -->
+            <div class="team-hanger team-hanger-4">
+              <span class="team-string" aria-hidden="true"></span>
+              <span class="team-clip" aria-hidden="true"></span>
+              <button type="button" class="team-card" aria-pressed="false"
+                aria-label="Arif Nur Syifa, Frontend Developer. Klik untuk melihat detail peran.">
+                <span class="team-card-inner">
+                  <span class="team-card-face team-card-front">
+                    <span class="team-card-meta">
+                      <span>TIM · LINKGUARD</span>
+                      <span class="team-card-num">#04</span>
+                    </span>
+                    <span class="team-photo-frame">
+                      <img src="/static/images/team/arif-nur-syifa.jpg" alt="Foto Arif Nur Syifa" class="team-photo"
+                        width="240" height="240" loading="lazy" decoding="async">
+                    </span>
+                    <span class="team-identity">
+                      <span class="team-name">Arif Nur Syifa</span>
+                      <span class="team-role">Frontend Developer</span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>LIHAT PROFIL</span>
+                      <span class="team-foot-btn" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="7" y1="17" x2="17" y2="7" />
+                          <polyline points="7 7 17 7 17 17" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+
+                  <span class="team-card-face team-card-back">
+                    <span class="team-card-meta">
+                      <span class="team-back-role">Frontend Developer</span>
+                      <span class="team-card-num">#04</span>
+                    </span>
+                    <span class="team-back-body">
+                      <span class="team-name">Arif Nur Syifa</span>
+                      <span class="team-back-bio">
+                        Membangun antarmuka web responsif, interaksi pemindai tautan, dan pengalaman edukasi yang
+                        ramah pengguna.
+                      </span>
+                    </span>
+                    <span class="team-card-foot">
+                      <span>KLIK UNTUK KEMBALI</span>
+                      <span class="team-foot-btn team-foot-btn-blue" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="9 14 4 9 9 4" />
+                          <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
           </div>
+        </div>
+
+        <div class="team-foot-bar">
+          <span>TIM DI BALIK LINKGUARD</span>
+          <span>ARAHKAN KURSOR · KLIK KARTU UNTUK MEMBALIK</span>
         </div>
       </div>
     </section>
@@ -258,7 +472,7 @@
         <nav class="footer-nav" aria-label="Tautan footer">
           <a href="/#scanner">Cek Link</a>
           <a href="/modus">Modus Penipuan</a>
-          <a href="/#cara-kerja">Cara Kerja</a>
+          <a href="/langganan">Langganan</a>
           <a href="/tentang-kami">Tentang Kami</a>
         </nav>
       </div>
@@ -270,7 +484,7 @@
     </div>
   </footer>
 
-  <script src="/static/app.js?v=20261206-7"></script>
+  <script src="/static/app.js?v=20261213-3"></script>
 </body>
 
 </html>

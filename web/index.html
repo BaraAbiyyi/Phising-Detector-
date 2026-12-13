@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20261206-18">
+  <link rel="stylesheet" href="/static/style.css?v=20261213-8">
 </head>
 
 <body>
@@ -32,15 +32,19 @@
         <ul class="nav-links">
           <li><a href="#scanner">Cek Link</a></li>
           <li><a href="/modus">Modus Penipuan</a></li>
-          <li><a href="#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/langganan">Langganan</a></li>
           <li><a href="/tentang-kami">Tentang Kami</a></li>
         </ul>
       </nav>
 
       <div class="header-actions">
-        <div class="system-status" id="systemStatus" aria-live="polite">
-          <span class="status-indicator" id="statusIndicator" aria-hidden="true"></span>
-          <span id="headerVersionText">Sistem Aktif · v1.0.0</span>
+        <div class="auth-controls" id="authHeaderControls">
+          <button type="button" class="btn-auth-login" id="btnOpenAuth">Masuk</button>
+          <div class="auth-user-pill" id="authUserPill" hidden>
+            <span class="auth-user-name" id="authUserName"></span>
+            <span class="auth-plan-badge" id="authPlanBadge">Gratis</span>
+          </div>
+          <button type="button" class="btn-auth-logout" id="btnLogout" hidden>Keluar</button>
         </div>
 
         <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileNav"
@@ -60,7 +64,7 @@
         <ul class="mobile-nav-links">
           <li><a href="#scanner">Cek Link</a></li>
           <li><a href="/modus">Modus Penipuan</a></li>
-          <li><a href="#cara-kerja">Cara Kerja</a></li>
+          <li><a href="/langganan">Langganan</a></li>
           <li><a href="/tentang-kami">Tentang Kami</a></li>
         </ul>
       </div>
@@ -86,6 +90,10 @@
             <form class="scanner-form-wrap" id="scanForm" novalidate>
               <div class="field-meta-row">
                 <label for="urlInput" class="field-label">Masukkan link yang ingin anda cek</label>
+                <div class="scanner-quota-pill" id="scannerQuotaPill" aria-live="polite">
+                  <span id="scannerQuotaText">Gratis · Sisa 2/2 uji coba</span>
+                  <a href="/langganan" class="scanner-quota-link" id="scannerQuotaLink">Upgrade</a>
+                </div>
               </div>
 
               <div class="scanner-input-row">
@@ -141,11 +149,6 @@
                 <span class="chip-kind">Aman</span>
                 <span class="chip-url">klikbca.com</span>
               </button>
-              <button type="button" class="sample-chip" data-url="https://promo.tokopedia.com/diskon">
-                <span class="chip-dot dot-warn" aria-hidden="true"></span>
-                <span class="chip-kind">Waspada</span>
-                <span class="chip-url">promo.tokopedia.com/diskon</span>
-              </button>
               <button type="button" class="sample-chip" data-url="http://klikbca-login.bank-secure.id/masuk">
                 <span class="chip-dot dot-danger" aria-hidden="true"></span>
                 <span class="chip-kind">Phishing</span>
@@ -167,6 +170,10 @@
             <div class="error-content">
               <p class="error-title" id="errorTitle">Pemeriksaan tidak dapat dijalankan</p>
               <p class="error-message" id="errorMessage"></p>
+              <div class="error-actions" id="errorActions" hidden>
+                <a href="/langganan" class="btn-error-cta">Lihat Paket Langganan</a>
+                <button type="button" class="btn-error-secondary" id="btnErrorLogin">Masuk / Daftar</button>
+              </div>
             </div>
           </div>
 
@@ -187,41 +194,19 @@
           <!-- Live Diagnostic Result Panel -->
           <section class="result-panel" id="resultContainer" aria-live="polite" aria-label="Hasil pemeriksaan tautan"
             hidden>
-            <!-- Zone A: Verdict & Calibrated Risk Meter -->
+            <!-- Zone A: Binary Verdict (Aman / Phishing) -->
             <div class="result-verdict" id="resultHeader">
               <div class="verdict-top">
                 <div class="verdict-identity">
                   <div class="verdict-icon" id="resultIcon" aria-hidden="true"></div>
                   <div class="verdict-copy">
                     <div class="verdict-badge-row">
-                      <span class="verdict-pill" id="resultRiskBadge">Risiko Rendah</span>
+                      <span class="verdict-pill" id="resultRiskBadge">Aman</span>
                       <span class="verdict-latency" id="resultLatency"></span>
                     </div>
-                    <h2 class="verdict-title" id="resultTitle">Pola alamat terlihat wajar</h2>
+                    <h2 class="verdict-title" id="resultTitle">Link Aman</h2>
                     <p class="verdict-subtitle" id="resultSubtitle">Analisis selesai.</p>
                   </div>
-                </div>
-
-                <div class="verdict-score-block">
-                  <div class="score-value" id="resultScore">0,0%</div>
-                  <div class="score-caption" id="resultScoreCaption">Skor indikasi phishing</div>
-                </div>
-              </div>
-
-              <!-- Calibrated Threshold Scale -->
-              <div class="risk-meter" aria-label="Skala ambang risiko">
-                <div class="risk-meter-track">
-                  <div class="risk-zone zone-low" style="width: 35%"></div>
-                  <div class="risk-zone zone-medium" style="width: 35%"></div>
-                  <div class="risk-zone zone-high" style="width: 30%"></div>
-                  <div class="risk-marker" id="riskMarker" style="left: 0%">
-                    <span class="risk-marker-dot" aria-hidden="true"></span>
-                  </div>
-                </div>
-                <div class="risk-meter-legend">
-                  <span class="legend-item legend-low">Rendah &lt; 35%</span>
-                  <span class="legend-item legend-medium">Sedang 35%–70%</span>
-                  <span class="legend-item legend-high">Tinggi ≥ 70%</span>
                 </div>
               </div>
             </div>
@@ -275,31 +260,9 @@
 
               <div class="detail-col">
                 <h3 class="zone-heading" id="actionsHeading">Langkah yang disarankan</h3>
-                <p class="zone-intro" id="actionsIntro">Tindakan aman berdasarkan tingkat risiko di atas:</p>
+                <p class="zone-intro" id="actionsIntro">Tindakan aman berdasarkan hasil pemeriksaan:</p>
                 <ol class="action-steps-list" id="actionStepsList"></ol>
               </div>
-            </div>
-
-            <!-- Zone D: Security Disclaimer & New Check Trigger -->
-            <div class="result-footer-zone">
-              <div class="disclaimer-strip">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round" class="disclaimer-icon" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="16" x2="12" y2="12" />
-                  <line x1="12" y1="8" x2="12.01" y2="8" />
-                </svg>
-                <div class="disclaimer-copy">
-                  <strong>Catatan penting:</strong>
-                  <span id="resultDisclaimer">Hasil ini merupakan perkiraan berbasis model machine learning pada
-                    struktur URL, bukan jaminan mutlak.</span>
-                  <span class="model-version-tag" id="modelVersionPill">Versi model: 1.0.0</span>
-                </div>
-              </div>
-
-              <button type="button" class="btn-secondary-reset" id="btnCheckAnother">
-                Periksa link lain
-              </button>
             </div>
           </section>
         </div>
@@ -1017,7 +980,7 @@
         <nav class="footer-nav" aria-label="Tautan footer">
           <a href="#scanner">Cek Link</a>
           <a href="/modus">Modus Penipuan</a>
-          <a href="#cara-kerja">Cara kerja</a>
+          <a href="/langganan">Langganan</a>
           <a href="/tentang-kami">Tentang Kami</a>
         </nav>
       </div>
@@ -1029,7 +992,7 @@
     </div>
   </footer>
 
-  <script src="/static/app.js?v=20261206-7"></script>
+  <script src="/static/app.js?v=20261213-3"></script>
 </body>
 
 </html>

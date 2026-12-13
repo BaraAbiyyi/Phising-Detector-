@@ -141,7 +141,17 @@ def test_frontend_index_and_static_assets():
     about_resp = client.get("/tentang-kami")
     assert about_resp.status_code == 200
     assert "text/html" in about_resp.headers.get("content-type", "")
-    assert "Tentang LinkGuard" in about_resp.text
+    assert "Tentang Kami" in about_resp.text
+    assert 'id="tim-kami"' in about_resp.text
+
+    # Test Langganan page
+    pricing_resp = client.get("/langganan")
+    assert pricing_resp.status_code == 200
+    assert "text/html" in pricing_resp.headers.get("content-type", "")
+    assert "Plus" in pricing_resp.text
+    assert "19.000" in pricing_resp.text
+    assert "67.000" in pricing_resp.text
+    assert "199.000" in pricing_resp.text
 
     # Test static assets
     css_resp = client.get("/static/style.css")
@@ -151,4 +161,168 @@ def test_frontend_index_and_static_assets():
     js_resp = client.get("/static/app.js")
     assert js_resp.status_code == 200
     assert "javascript" in js_resp.headers.get("content-type", "")
+
+
+def test_guest_free_trial_limit_2_scans():
+    """Web guest client gets 2 free scans and is blocked on the 3rd."""
+    web_client = TestClient(app)
+    headers = {"X-LinkGuard-Client": "web"}
+
+    r1 = web_client.post("/api/check", json={"url": "https://www.klikbca.com/"}, headers=headers)
+    assert r1.status_code == 200
+    assert r1.json()["quota"]["limit"] == 2
+    assert r1.json()["quota"]["remaining"] == 1
+
+    r2 = web_client.post("/api/check", json={"url": "https://www.google.com/"}, headers=headers)
+    assert r2.status_code == 200
+    assert r2.json()["quota"]["remaining"] == 0
+
+    r3 = web_client.post("/api/check", json={"url": "https://www.tokopedia.com/"}, headers=headers)
+    assert r3.status_code == 403
+    assert "uji coba" in r3.json()["detail"].lower()
+
+
+def test_auth_lifecycle_and_subscription_tiers():
+    """Verify register, free 2x limit, upgrade to Plus/Pro/Ultra, logout, and login."""
+    acct_client = TestClient(app)
+    unique_email = f"tester_{int(time.time() * 1000)}@example.com"
+
+    # Register
+    reg = acct_client.post(
+        "/api/auth/register",
+        json={"name": "Budi Santoso", "email": unique_email, "password": "password123"},
+    )
+    assert reg.status_code == 200
+    reg_data = reg.json()
+    assert reg_data["authenticated"] is True
+    assert reg_data["user"]["plan"] == "free"
+    assert reg_data["quota"]["limit"] == 2
+    assert reg_data["quota"]["remaining"] == 2
+
+    # Consume 2 free scans -> 3rd blocked
+    assert acct_client.post("/api/check", json={"url": "https://www.klikbca.com/"}).status_code == 200
+    assert acct_client.post("/api/check", json={"url": "https://www.google.com/"}).status_code == 200
+    blocked = acct_client.post("/api/check", json={"url": "https://www.tokopedia.com/"})
+    assert blocked.status_code == 403
+
+    # Upgrade to Plus (10/month)
+    plus_resp = acct_client.post("/api/subscription/select", json={"plan": "plus"})
+    assert plus_resp.status_code == 200
+    assert plus_resp.json()["quota"]["limit"] == 10
+    assert plus_resp.json()["quota"]["remaining"] == 10
+
+    # Upgrade to Pro (25/month)
+    pro_resp = acct_client.post("/api/subscription/select", json={"plan": "pro"})
+    assert pro_resp.status_code == 200
+    assert pro_resp.json()["quota"]["limit"] == 25
+    assert pro_resp.json()["quota"]["remaining"] == 25
+
+    # Upgrade to Ultra (Unlimited)
+    ultra_resp = acct_client.post("/api/subscription/select", json={"plan": "ultra"})
+    assert ultra_resp.status_code == 200
+    assert ultra_resp.json()["quota"]["unlimited"] is True
+    assert ultra_resp.json()["quota"]["limit"] is None
+
+    # Scan works on Ultra and remains unlimited
+    scan_ultra = acct_client.post("/api/check", json={"url": "https://www.klikbca.com/"})
+    assert scan_ultra.status_code == 200
+    assert scan_ultra.json()["quota"]["unlimited"] is True
+
+    # Logout
+    logout_resp = acct_client.post("/api/auth/logout")
+    assert logout_resp.status_code == 200
+    assert logout_resp.json()["authenticated"] is False
+
+    # Login back and verify Ultra plan persisted
+    login_resp = acct_client.post(
+        "/api/auth/login",
+        json={"email": unique_email, "password": "password123"},
+    )
+    assert login_resp.status_code == 200
+    assert login_resp.json()["authenticated"] is True
+    assert login_resp.json()["user"]["plan"] == "ultra"
+    assert login_resp.json()["quota"]["unlimited"] is True
+
+
+def test_midtrans_payment_create_verify_and_webhook(monkeypatch):
+    """Verify Midtrans Snap transaction creation, verification, and SHA-512 webhook activation."""
+    import hashlib
+    import src.api.main as api_main
+    from src.api.midtrans import get_midtrans_config
+
+    monkeypatch.setattr(
+        api_main,
+        "create_snap_transaction",
+        lambda **kwargs: {
+            "token": "mock-snap-token-123",
+            "redirect_url": "https://app.sandbox.midtrans.com/snap/v2/vtweb/mock-snap-token-123",
+        },
+    )
+    monkeypatch.setattr(
+        api_main,
+        "fetch_transaction_status",
+        lambda order_id: {
+            "order_id": order_id,
+            "transaction_status": "settlement",
+            "fraud_status": "accept",
+        },
+    )
+
+    pay_client = TestClient(app)
+    email = f"pay_{int(time.time() * 1000)}@example.com"
+    assert pay_client.post(
+        "/api/auth/register",
+        json={"name": "Pembeli Uji", "email": email, "password": "password123"},
+    ).status_code == 200
+
+    # Config endpoint must never expose server_key
+    cfg_resp = pay_client.get("/api/payment/config")
+    assert cfg_resp.status_code == 200
+    assert "server_key" not in cfg_resp.json()
+
+    # Create transaction for Pro (Rp 67.000)
+    create_resp = pay_client.post("/api/payment/create", json={"plan": "pro"})
+    assert create_resp.status_code == 200
+    created = create_resp.json()
+    assert created["amount"] == 67000
+    assert created["snap_token"] == "mock-snap-token-123"
+    order_id = created["order_id"]
+
+    # Verify payment activates Pro plan (25 scans/month)
+    verify_resp = pay_client.post("/api/payment/verify", json={"order_id": order_id})
+    assert verify_resp.status_code == 200
+    verified = verify_resp.json()
+    assert verified["status"] == "paid"
+    assert verified["user"]["plan"] == "pro"
+    assert verified["quota"]["limit"] == 25
+
+    # Webhook signature validation
+    server_key = get_midtrans_config()["server_key"]
+    sig = hashlib.sha512(f"{order_id}20067000.00{server_key}".encode("utf-8")).hexdigest()
+    hook_ok = pay_client.post(
+        "/api/payment/webhook",
+        json={
+            "order_id": order_id,
+            "status_code": "200",
+            "gross_amount": "67000.00",
+            "signature_key": sig,
+            "transaction_status": "settlement",
+            "fraud_status": "accept",
+        },
+    )
+    assert hook_ok.status_code == 200
+    assert hook_ok.json()["status"] == "ok"
+
+    # Invalid signature must be rejected with 403
+    hook_bad = pay_client.post(
+        "/api/payment/webhook",
+        json={
+            "order_id": order_id,
+            "status_code": "200",
+            "gross_amount": "67000.00",
+            "signature_key": "invalid-signature",
+            "transaction_status": "settlement",
+        },
+    )
+    assert hook_bad.status_code == 403
 

@@ -27,6 +27,9 @@ COPY src/ /app/src/
 COPY models/ /app/models/
 COPY web/ /app/web/
 
+# Ensure tldextract cache directory is writable on non-root container hosts (e.g. HF Spaces)
+RUN mkdir -p /app/data/processed/.tld_cache && chmod -R 777 /app/data
+
 # Healthcheck
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:${PORT}/api/health || exit 1
