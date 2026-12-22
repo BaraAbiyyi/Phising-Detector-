@@ -1074,7 +1074,23 @@ document.addEventListener("DOMContentLoaded", () => {
             <label for="regPassword">Kata Sandi</label>
             <input type="password" id="regPassword" name="password" placeholder="Minimal 6 karakter" autocomplete="new-password" required>
           </div>
-          <button type="submit" class="btn-auth-submit" id="btnRegisterSubmit">Daftar &amp; Masuk</button>
+          <button type="submit" class="btn-auth-submit" id="btnRegisterSubmit">Kirim Kode OTP</button>
+        </form>
+
+        <form class="auth-form" id="authOtpForm" novalidate hidden>
+          <div class="auth-otp-info" id="authOtpInfo">
+            Kode OTP 6 digit telah dikirim ke email Anda.
+          </div>
+          <div class="auth-field">
+            <label for="regOtpInput">Kode Verifikasi OTP (6 Digit)</label>
+            <input type="text" id="regOtpInput" name="otp" class="auth-otp-input" inputmode="numeric"
+              autocomplete="one-time-code" maxlength="6" placeholder="000000" required>
+          </div>
+          <button type="submit" class="btn-auth-submit" id="btnVerifyOtpSubmit">Verifikasi &amp; Daftar</button>
+          <div class="auth-otp-actions">
+            <button type="button" class="btn-otp-link" id="btnResendOtp" disabled>Kirim ulang OTP (60d)</button>
+            <button type="button" class="btn-otp-link" id="btnChangeOtpEmail">Ubah email</button>
+          </div>
         </form>
       </div>
     `;
@@ -1085,9 +1101,40 @@ document.addEventListener("DOMContentLoaded", () => {
     const closeBtn = backdrop.querySelector("#btnCloseAuthModal");
     const loginForm = backdrop.querySelector("#authLoginForm");
     const regForm = backdrop.querySelector("#authRegisterForm");
+    const otpForm = backdrop.querySelector("#authOtpForm");
+    const otpInfoEl = backdrop.querySelector("#authOtpInfo");
+    const otpInputEl = backdrop.querySelector("#regOtpInput");
+    const btnResendOtp = backdrop.querySelector("#btnResendOtp");
+    const btnChangeOtpEmail = backdrop.querySelector("#btnChangeOtpEmail");
     const alertEl = backdrop.querySelector("#authFormAlert");
     const titleEl = backdrop.querySelector("#authModalTitle");
     const tabs = backdrop.querySelectorAll("[data-auth-tab]");
+
+    let pendingRegPayload = null;
+    let otpCooldownTimer = null;
+
+    const startOtpCooldown = (seconds = 60) => {
+      clearInterval(otpCooldownTimer);
+      let left = Math.max(0, Number(seconds || 60));
+      if (!btnResendOtp) return;
+      if (left <= 0) {
+        btnResendOtp.disabled = false;
+        btnResendOtp.textContent = "Kirim ulang OTP";
+        return;
+      }
+      btnResendOtp.disabled = true;
+      btnResendOtp.textContent = `Kirim ulang OTP (${left}d)`;
+      otpCooldownTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(otpCooldownTimer);
+          btnResendOtp.disabled = false;
+          btnResendOtp.textContent = "Kirim ulang OTP";
+        } else {
+          btnResendOtp.textContent = `Kirim ulang OTP (${left}d)`;
+        }
+      }, 1000);
+    };
 
     const setAuthAlert = (msg) => {
       if (!msg) {
@@ -1108,6 +1155,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       loginForm.hidden = isReg;
       regForm.hidden = !isReg;
+      if (otpForm) otpForm.hidden = true;
       titleEl.textContent = isReg ? "Daftar Akun LinkGuard" : "Masuk ke LinkGuard";
       setAuthAlert("");
     };
@@ -1291,6 +1339,48 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
+    async function requestRegistrationOtp(payload) {
+      const submitBtn = backdrop.querySelector("#btnRegisterSubmit");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Mengirim OTP...";
+      }
+      try {
+        const resp = await fetch("/api/auth/register/request-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          setAuthAlert(data.detail || "Gagal mengirim kode OTP. Periksa kembali email Anda.");
+          return false;
+        }
+        pendingRegPayload = payload;
+        regForm.hidden = true;
+        if (otpForm) otpForm.hidden = false;
+        if (otpInfoEl) {
+          otpInfoEl.textContent =
+            data.message || `Kode OTP 6 digit telah dikirim ke ${payload.email}. Periksa kotak masuk atau folder Spam.`;
+        }
+        if (otpInputEl) {
+          otpInputEl.value = "";
+          setTimeout(() => otpInputEl.focus(), 60);
+        }
+        startOtpCooldown(data.cooldown_seconds || 60);
+        return true;
+      } catch {
+        setAuthAlert("Gagal terhubung ke server. Coba lagi beberapa saat.");
+        return false;
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Kirim Kode OTP";
+        }
+      }
+    }
+
     regForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       setAuthAlert("");
@@ -1311,44 +1401,85 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      const submitBtn = backdrop.querySelector("#btnRegisterSubmit");
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Mendaftar...";
-      try {
-        const resp = await fetch("/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ name, email, password }),
-        });
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok) {
-          setAuthAlert(data.detail || "Pendaftaran gagal. Periksa kembali data Anda.");
+      await requestRegistrationOtp({ name, email, password });
+    });
+
+    if (btnChangeOtpEmail) {
+      btnChangeOtpEmail.addEventListener("click", () => {
+        setAuthAlert("");
+        if (otpForm) otpForm.hidden = true;
+        regForm.hidden = false;
+      });
+    }
+
+    if (btnResendOtp) {
+      btnResendOtp.addEventListener("click", async () => {
+        if (!pendingRegPayload) return;
+        setAuthAlert("");
+        await requestRegistrationOtp(pendingRegPayload);
+      });
+    }
+
+    if (otpForm) {
+      otpForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        setAuthAlert("");
+        if (!pendingRegPayload) {
+          switchTab("register");
           return;
         }
-        authState = {
-          authenticated: true,
-          user: data.user,
-          quota: data.quota,
-        };
-        regForm.reset();
-        closeAuthModal();
-        renderAuthAndQuota();
-        if (errorBox && !errorBox.hidden && authState.quota && (authState.quota.unlimited || authState.quota.remaining > 0)) {
-          clearFeedback();
+        const otpVal = (otpInputEl ? otpInputEl.value : "").replace(/\D/g, "").trim();
+        if (otpVal.length !== 6) {
+          setAuthAlert("Masukkan 6 digit angka kode OTP dari email Anda.");
+          return;
         }
-        if (pendingPlanAfterAuth) {
-          const planToActivate = pendingPlanAfterAuth;
-          pendingPlanAfterAuth = null;
-          await activatePlan(planToActivate);
+
+        const verifyBtn = backdrop.querySelector("#btnVerifyOtpSubmit");
+        if (verifyBtn) {
+          verifyBtn.disabled = true;
+          verifyBtn.textContent = "Memverifikasi...";
         }
-      } catch {
-        setAuthAlert("Gagal terhubung ke server. Coba lagi beberapa saat.");
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Daftar & Masuk";
-      }
-    });
+        try {
+          const resp = await fetch("/api/auth/register/verify-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ email: pendingRegPayload.email, otp: otpVal }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            setAuthAlert(data.detail || "Kode OTP tidak valid.");
+            return;
+          }
+          authState = {
+            authenticated: true,
+            user: data.user,
+            quota: data.quota,
+          };
+          pendingRegPayload = null;
+          clearInterval(otpCooldownTimer);
+          regForm.reset();
+          otpForm.reset();
+          closeAuthModal();
+          renderAuthAndQuota();
+          if (errorBox && !errorBox.hidden && authState.quota && (authState.quota.unlimited || authState.quota.remaining > 0)) {
+            clearFeedback();
+          }
+          if (pendingPlanAfterAuth) {
+            const planToActivate = pendingPlanAfterAuth;
+            pendingPlanAfterAuth = null;
+            await activatePlan(planToActivate);
+          }
+        } catch {
+          setAuthAlert("Gagal terhubung ke server. Coba lagi beberapa saat.");
+        } finally {
+          if (verifyBtn) {
+            verifyBtn.disabled = false;
+            verifyBtn.textContent = "Verifikasi & Daftar";
+          }
+        }
+      });
+    }
 
     return backdrop;
   }

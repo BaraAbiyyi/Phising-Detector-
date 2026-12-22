@@ -50,6 +50,13 @@ class GoogleAuthRequest(BaseModel):
     credential: str = Field(..., min_length=20, max_length=4096)
 
 
+class VerifyOtpRequest(BaseModel):
+    """6-digit email OTP verification payload."""
+
+    email: str = Field(..., min_length=5, max_length=160)
+    otp: str = Field(..., min_length=6, max_length=6)
+
+
 class SelectPlanRequest(BaseModel):
     """Subscription plan selection payload."""
 

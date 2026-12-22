@@ -364,3 +364,55 @@ def test_google_auth_auto_register_and_login(monkeypatch):
     assert me.json()["authenticated"] is True
     assert me.json()["user"]["email"] == unique_email
 
+
+def test_email_otp_registration_flow(monkeypatch):
+    """Verify 6-digit email OTP registration blocks fake emails, rejects wrong OTP, and activates on match."""
+    import src.api.main as api_main
+
+    captured = {}
+
+    def fake_send_otp(to_email, name, otp_code, ttl_minutes=5):
+        captured["email"] = to_email
+        captured["otp"] = otp_code
+
+    monkeypatch.setattr(api_main, "is_smtp_configured", lambda: True)
+    monkeypatch.setattr(api_main, "send_otp_email", fake_send_otp)
+
+    otp_client = TestClient(app)
+    unique_email = f"otp_{int(time.time() * 1000)}@example.com"
+
+    # Direct bypass to /api/auth/register must be rejected when SMTP OTP is enabled
+    bypass = otp_client.post(
+        "/api/auth/register",
+        json={"name": "Bypass User", "email": unique_email, "password": "password123"},
+    )
+    assert bypass.status_code == 400
+
+    # Request OTP
+    req_resp = otp_client.post(
+        "/api/auth/register/request-otp",
+        json={"name": "Siti Rahma", "email": unique_email, "password": "password123"},
+    )
+    assert req_resp.status_code == 200
+    assert req_resp.json()["status"] == "otp_sent"
+    assert len(captured["otp"]) == 6
+
+    # Wrong OTP must fail
+    wrong_resp = otp_client.post(
+        "/api/auth/register/verify-otp",
+        json={"email": unique_email, "otp": "000000" if captured["otp"] != "000000" else "999999"},
+    )
+    assert wrong_resp.status_code == 400
+
+    # Correct OTP creates account and logs in
+    ok_resp = otp_client.post(
+        "/api/auth/register/verify-otp",
+        json={"email": unique_email, "otp": captured["otp"]},
+    )
+    assert ok_resp.status_code == 200
+    data = ok_resp.json()
+    assert data["authenticated"] is True
+    assert data["user"]["email"] == unique_email
+    assert data["user"]["name"] == "Siti Rahma"
+    assert data["quota"]["limit"] == 2
+

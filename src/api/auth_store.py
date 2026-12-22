@@ -129,6 +129,16 @@ class AuthStore:
                     updated_at TEXT NOT NULL,
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 );
+
+                CREATE TABLE IF NOT EXISTS email_otps (
+                    email TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    otp_hash TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -192,6 +202,121 @@ class AuthStore:
                 (clean_name, clean_email, pw_hash, period_key, now_iso),
             )
             user_id = int(cursor.lastrowid)
+            token = self._create_session(conn, user_id)
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+        assert row is not None
+        return (
+            self._serialize_user(row),
+            self._build_quota_payload(str(row["plan"]), int(row["scans_used"]), is_guest=False),
+            token,
+        )
+
+    def create_registration_otp(
+        self,
+        name: str,
+        email: str,
+        password: str,
+        ttl_seconds: int = 300,
+        cooldown_seconds: int = 60,
+    ) -> str:
+        """Create and store a 6-digit OTP for email verification prior to account creation."""
+        clean_name = name.strip()
+        clean_email = email.strip().lower()
+        now = _now_utc()
+
+        with self._connect() as conn:
+            existing_user = conn.execute("SELECT id FROM users WHERE email = ?", (clean_email,)).fetchone()
+            if existing_user is not None:
+                raise ValueError("Email ini sudah terdaftar. Silakan masuk dengan akun Anda.")
+
+            pending = conn.execute("SELECT created_at FROM email_otps WHERE email = ?", (clean_email,)).fetchone()
+            if pending is not None:
+                try:
+                    last_created = datetime.fromisoformat(str(pending["created_at"]))
+                    elapsed = (now - last_created).total_seconds()
+                    if elapsed < cooldown_seconds:
+                        wait_s = max(1, int(cooldown_seconds - elapsed))
+                        raise ValueError(f"Tunggu {wait_s} detik sebelum meminta kode OTP baru.")
+                except ValueError as exc:
+                    if "Tunggu" in str(exc):
+                        raise
+
+            otp_code = f"{secrets.randbelow(900000) + 100000:06d}"
+            pw_hash = _hash_password(password)
+            otp_hash = _hash_password(otp_code)
+            expires_iso = (now + timedelta(seconds=ttl_seconds)).isoformat()
+
+            conn.execute(
+                """
+                INSERT INTO email_otps (email, name, password_hash, otp_hash, attempts, expires_at, created_at)
+                VALUES (?, ?, ?, ?, 0, ?, ?)
+                ON CONFLICT(email) DO UPDATE SET
+                    name = excluded.name,
+                    password_hash = excluded.password_hash,
+                    otp_hash = excluded.otp_hash,
+                    attempts = 0,
+                    expires_at = excluded.expires_at,
+                    created_at = excluded.created_at
+                """,
+                (clean_email, clean_name, pw_hash, otp_hash, expires_iso, now.isoformat()),
+            )
+        return otp_code
+
+    def verify_registration_otp(
+        self,
+        email: str,
+        otp_code: str,
+        max_attempts: int = 5,
+    ) -> tuple[dict[str, Any], dict[str, Any], str]:
+        """Verify 6-digit OTP, create the verified user account, and open a session."""
+        clean_email = email.strip().lower()
+        clean_otp = otp_code.strip()
+        now = _now_utc()
+        period_key = _current_period_key()
+
+        with self._connect() as conn:
+            pending = conn.execute("SELECT * FROM email_otps WHERE email = ?", (clean_email,)).fetchone()
+            if pending is None:
+                raise ValueError("Kode OTP tidak ditemukan. Silakan kirim ulang kode OTP.")
+
+            try:
+                expires_at = datetime.fromisoformat(str(pending["expires_at"]))
+            except ValueError:
+                expires_at = now - timedelta(seconds=1)
+
+            if expires_at <= now:
+                conn.execute("DELETE FROM email_otps WHERE email = ?", (clean_email,))
+                raise ValueError("Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode baru.")
+
+            attempts = int(pending["attempts"])
+            if attempts >= max_attempts:
+                conn.execute("DELETE FROM email_otps WHERE email = ?", (clean_email,))
+                raise ValueError("Terlalu banyak percobaan OTP salah. Silakan minta kode OTP baru.")
+
+            if not _verify_password(clean_otp, str(pending["otp_hash"])):
+                new_attempts = attempts + 1
+                conn.execute(
+                    "UPDATE email_otps SET attempts = ? WHERE email = ?",
+                    (new_attempts, clean_email),
+                )
+                remaining_try = max(0, max_attempts - new_attempts)
+                raise ValueError(f"Kode OTP salah. Sisa percobaan: {remaining_try} kali.")
+
+            existing_user = conn.execute("SELECT id FROM users WHERE email = ?", (clean_email,)).fetchone()
+            if existing_user is not None:
+                conn.execute("DELETE FROM email_otps WHERE email = ?", (clean_email,))
+                raise ValueError("Email ini sudah terdaftar. Silakan masuk dengan akun Anda.")
+
+            cursor = conn.execute(
+                """
+                INSERT INTO users (name, email, password_hash, plan, scans_used, period_key, created_at)
+                VALUES (?, ?, ?, 'free', 0, ?, ?)
+                """,
+                (str(pending["name"]), clean_email, str(pending["password_hash"]), period_key, now.isoformat()),
+            )
+            user_id = int(cursor.lastrowid)
+            conn.execute("DELETE FROM email_otps WHERE email = ?", (clean_email,))
             token = self._create_session(conn, user_id)
             row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
 

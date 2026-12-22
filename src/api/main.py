@@ -28,6 +28,7 @@ from src.api.auth_store import (
     SESSION_TTL_DAYS,
     auth_store,
 )
+from src.api.mailer import is_smtp_configured, send_otp_email
 from src.api.midtrans import (
     create_snap_transaction,
     fetch_transaction_status,
@@ -45,6 +46,7 @@ from src.api.schemas import (
     ModelInfoResponse,
     RegisterRequest,
     SelectPlanRequest,
+    VerifyOtpRequest,
     VerifyPaymentRequest,
 )
 from src.features.reasons import generate_reasons
@@ -195,11 +197,76 @@ def verify_google_id_token(credential: str, expected_client_id: str) -> dict[str
 
 @app.get("/api/auth/config")
 def get_auth_config() -> dict[str, Any]:
-    """Expose public authentication provider configuration (e.g. Google Client ID)."""
+    """Expose public authentication provider configuration (e.g. Google Client ID, OTP status)."""
     client_id = get_google_client_id()
     return {
         "google_enabled": bool(client_id),
         "google_client_id": client_id,
+        "email_otp_enabled": is_smtp_configured(),
+    }
+
+
+@app.post("/api/auth/register/request-otp")
+def request_registration_otp(payload: RegisterRequest) -> dict[str, Any]:
+    """Generate a 6-digit OTP and send it to the user's email address to prevent fake emails."""
+    email = payload.email.strip().lower()
+    if "@" not in email or "." not in email.split("@", 1)[-1]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format alamat email tidak valid.",
+        )
+
+    if not is_smtp_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Verifikasi OTP email belum dikonfigurasi di server. "
+                "Isi SMTP_USER dan SMTP_PASSWORD di file .env, atau gunakan Login dengan Google."
+            ),
+        )
+
+    try:
+        otp_code = auth_store.create_registration_otp(payload.name, email, payload.password)
+    except ValueError as exc:
+        code = status.HTTP_409_CONFLICT if "sudah terdaftar" in str(exc).lower() else status.HTTP_429_TOO_MANY_REQUESTS
+        raise HTTPException(status_code=code, detail=str(exc))
+
+    try:
+        send_otp_email(email, payload.name, otp_code, ttl_minutes=5)
+    except RuntimeError as exc:
+        logger.error("Failed to send OTP email to %s: %s", email, exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+    return {
+        "status": "otp_sent",
+        "email": email,
+        "expires_in_seconds": 300,
+        "cooldown_seconds": 60,
+        "message": f"Kode OTP 6 digit telah dikirim ke {email}. Periksa kotak masuk atau folder Spam.",
+    }
+
+
+@app.post("/api/auth/register/verify-otp")
+def verify_registration_otp(payload: VerifyOtpRequest, response: Response) -> dict[str, Any]:
+    """Verify the 6-digit email OTP, activate the account, and issue a session cookie."""
+    otp_clean = payload.otp.strip()
+    if not otp_clean.isdigit() or len(otp_clean) != 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Kode OTP harus berupa 6 digit angka.",
+        )
+
+    try:
+        user, quota, token = auth_store.verify_registration_otp(payload.email, otp_clean)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    _set_session_cookie(response, token)
+    return {
+        "authenticated": True,
+        "user": user,
+        "quota": quota,
+        "plans": list(PLANS.values()),
     }
 
 
@@ -237,6 +304,12 @@ def login_with_google(payload: GoogleAuthRequest, response: Response) -> dict[st
 @app.post("/api/auth/register")
 def register_account(payload: RegisterRequest, response: Response) -> dict[str, Any]:
     """Register a new LinkGuard user account (defaults to free 2x trial plan) and sign in."""
+    if is_smtp_configured():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Pendaftaran email memerlukan verifikasi kode OTP. Gunakan alur kirim & verifikasi OTP.",
+        )
+
     email = payload.email.strip().lower()
     if "@" not in email or "." not in email.split("@", 1)[-1]:
         raise HTTPException(

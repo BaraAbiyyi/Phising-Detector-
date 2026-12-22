@@ -3925,6 +3925,51 @@ code {
   cursor: wait;
 }
 
+.auth-otp-info {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.auth-otp-input {
+  font-family: var(--font-mono);
+  font-size: 1.375rem !important;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.auth-otp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.btn-otp-link {
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+  color: #2563eb;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-otp-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.btn-otp-link:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
 @media (max-width: 960px) {
   .pricing-grid {
     grid-template-columns: 1fr;
