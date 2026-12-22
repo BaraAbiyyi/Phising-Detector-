@@ -398,8 +398,8 @@ code {
   margin: 0 auto 16px;
   background-color: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 18px 22px;
+  border-radius: 16px;
+  padding: 14px;
   box-shadow: var(--shadow-5);
 }
 
@@ -3795,6 +3795,61 @@ code {
   background-color: var(--surface);
   color: #2563eb;
   box-shadow: var(--shadow-1);
+}
+
+.auth-google-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.google-btn-mount {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+}
+
+.btn-google-fallback {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid #d1d5db;
+  background-color: #ffffff;
+  color: #1f2937;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+.btn-google-fallback:hover {
+  background-color: #f8fafc;
+  border-color: #9ca3af;
+}
+
+.btn-google-fallback[hidden] {
+  display: none;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: #e5e7eb;
 }
 
 .auth-form-alert {

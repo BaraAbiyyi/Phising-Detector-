@@ -217,6 +217,43 @@ class AuthStore:
             token,
         )
 
+    def login_or_register_google_user(
+        self,
+        email: str,
+        name: str,
+    ) -> tuple[dict[str, Any], dict[str, Any], str]:
+        """Sign in an existing account by Google email or register a new free-tier account."""
+        clean_email = email.strip().lower()
+        clean_name = (name or "").strip() or clean_email.split("@", 1)[0]
+        now_iso = _now_utc().isoformat()
+        period_key = _current_period_key()
+
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
+            if row is None:
+                # Unusable random password hash for Google-created accounts
+                pw_hash = _hash_password(secrets.token_urlsafe(32))
+                cursor = conn.execute(
+                    """
+                    INSERT INTO users (name, email, password_hash, plan, scans_used, period_key, created_at)
+                    VALUES (?, ?, ?, 'free', 0, ?, ?)
+                    """,
+                    (clean_name[:80], clean_email, pw_hash, period_key, now_iso),
+                )
+                user_id = int(cursor.lastrowid)
+                row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            else:
+                row = self._sync_monthly_period(conn, row)
+
+            assert row is not None
+            token = self._create_session(conn, int(row["id"]))
+
+        return (
+            self._serialize_user(row),
+            self._build_quota_payload(str(row["plan"]), int(row["scans_used"]), is_guest=False),
+            token,
+        )
+
     def _create_session(self, conn: sqlite3.Connection, user_id: int) -> str:
         token = secrets.token_urlsafe(32)
         now = _now_utc()

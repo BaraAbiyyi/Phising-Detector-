@@ -44,6 +44,12 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class GoogleAuthRequest(BaseModel):
+    """Google Identity Services ID token payload."""
+
+    credential: str = Field(..., min_length=20, max_length=4096)
+
+
 class SelectPlanRequest(BaseModel):
     """Subscription plan selection payload."""
 

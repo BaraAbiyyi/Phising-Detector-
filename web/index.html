@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20261213-8">
+  <link rel="stylesheet" href="/static/style.css?v=20261222-1">
 </head>
 
 <body>
@@ -88,14 +88,6 @@
           <!-- Unified Scanner Card -->
           <div class="scanner-card">
             <form class="scanner-form-wrap" id="scanForm" novalidate>
-              <div class="field-meta-row">
-                <label for="urlInput" class="field-label">Masukkan link yang ingin anda cek</label>
-                <div class="scanner-quota-pill" id="scannerQuotaPill" aria-live="polite">
-                  <span id="scannerQuotaText">Gratis · Sisa 2/2 uji coba</span>
-                  <a href="/langganan" class="scanner-quota-link" id="scannerQuotaLink">Upgrade</a>
-                </div>
-              </div>
-
               <div class="scanner-input-row">
                 <div class="scanner-input-shell" id="inputShell">
                   <span class="input-leading-icon" aria-hidden="true">
@@ -107,7 +99,8 @@
                   </span>
 
                   <input type="url" id="urlInput" name="url" class="url-input"
-                    placeholder="Tempel tautan di sini (mis. https://klikbca.com)" autocomplete="off"
+                    aria-label="Masukkan link yang ingin Anda cek"
+                    placeholder="Tempel link di sini (mis. https://klikbca.com)" autocomplete="off"
                     autocapitalize="off" spellcheck="false" maxlength="2200" aria-describedby="urlCharMeta" required>
 
                   <div class="input-inline-tools">
@@ -992,7 +985,7 @@
     </div>
   </footer>
 
-  <script src="/static/app.js?v=20261213-3"></script>
+  <script src="/static/app.js?v=20261222-1"></script>
 </body>
 
 </html>

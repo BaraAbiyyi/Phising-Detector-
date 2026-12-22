@@ -326,3 +326,41 @@ def test_midtrans_payment_create_verify_and_webhook(monkeypatch):
     )
     assert hook_bad.status_code == 403
 
+
+def test_google_auth_auto_register_and_login(monkeypatch):
+    """Verify Google Auth config endpoint and auto-register/login via verified ID token."""
+    import src.api.main as api_main
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-client-id.apps.googleusercontent.com")
+    unique_email = f"google_{int(time.time() * 1000)}@gmail.com"
+    monkeypatch.setattr(
+        api_main,
+        "verify_google_id_token",
+        lambda credential, expected_cid: {
+            "email": unique_email,
+            "name": "Pengguna Google",
+            "picture": "",
+        },
+    )
+
+    g_client = TestClient(app)
+    cfg = g_client.get("/api/auth/config")
+    assert cfg.status_code == 200
+    assert cfg.json()["google_enabled"] is True
+    assert cfg.json()["google_client_id"] == "test-client-id.apps.googleusercontent.com"
+
+    # First sign-in auto-creates free account (limit 2)
+    resp = g_client.post("/api/auth/google", json={"credential": "x" * 40})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["authenticated"] is True
+    assert data["user"]["email"] == unique_email
+    assert data["user"]["name"] == "Pengguna Google"
+    assert data["quota"]["limit"] == 2
+
+    # Session cookie works on /api/auth/me
+    me = g_client.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.json()["authenticated"] is True
+    assert me.json()["user"]["email"] == unique_email
+

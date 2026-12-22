@@ -5,9 +5,13 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 import json
 import logging
+import os
 from pathlib import Path
 import secrets
 import time
+from urllib import error as url_error
+from urllib import parse as url_parse
+from urllib import request as url_request
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request, Response, status
@@ -36,6 +40,7 @@ from src.api.schemas import (
     CheckRequest,
     CheckResponse,
     CreatePaymentRequest,
+    GoogleAuthRequest,
     LoginRequest,
     ModelInfoResponse,
     RegisterRequest,
@@ -152,6 +157,81 @@ def _set_guest_cookie(response: Response, guest_id: str) -> None:
         samesite="lax",
         path="/",
     )
+
+
+def get_google_client_id() -> str:
+    return os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+
+
+def verify_google_id_token(credential: str, expected_client_id: str) -> dict[str, Any]:
+    """Verify a Google Identity Services ID token using Google's tokeninfo endpoint."""
+    query = url_parse.urlencode({"id_token": credential})
+    url = f"https://oauth2.googleapis.com/tokeninfo?{query}"
+    req = url_request.Request(url, method="GET", headers={"Accept": "application/json"})
+
+    try:
+        with url_request.urlopen(req, timeout=10) as resp:
+            info = json.loads(resp.read().decode("utf-8"))
+    except url_error.HTTPError as exc:
+        raise ValueError("Token login Google tidak valid atau sudah kedaluwarsa.") from exc
+    except Exception as exc:
+        raise RuntimeError(f"Gagal memverifikasi login Google: {exc}") from exc
+
+    aud = str(info.get("aud") or "").strip()
+    if aud != expected_client_id:
+        raise ValueError("Client ID token Google tidak sesuai dengan konfigurasi aplikasi.")
+
+    email = str(info.get("email") or "").strip().lower()
+    email_verified = str(info.get("email_verified") or "").lower() == "true"
+    if not email or not email_verified:
+        raise ValueError("Akun Google harus memiliki alamat email yang terverifikasi.")
+
+    return {
+        "email": email,
+        "name": str(info.get("name") or info.get("given_name") or email.split("@", 1)[0]).strip(),
+        "picture": str(info.get("picture") or ""),
+    }
+
+
+@app.get("/api/auth/config")
+def get_auth_config() -> dict[str, Any]:
+    """Expose public authentication provider configuration (e.g. Google Client ID)."""
+    client_id = get_google_client_id()
+    return {
+        "google_enabled": bool(client_id),
+        "google_client_id": client_id,
+    }
+
+
+@app.post("/api/auth/google")
+def login_with_google(payload: GoogleAuthRequest, response: Response) -> dict[str, Any]:
+    """Sign in or auto-register a LinkGuard account using a verified Google ID token."""
+    client_id = get_google_client_id()
+    if not client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Login dengan Google belum dikonfigurasi (GOOGLE_CLIENT_ID belum diisi di .env).",
+        )
+
+    try:
+        google_profile = verify_google_id_token(payload.credential, client_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+    except RuntimeError as exc:
+        logger.error("Google token verification error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+    user, quota, token = auth_store.login_or_register_google_user(
+        email=google_profile["email"],
+        name=google_profile["name"],
+    )
+    _set_session_cookie(response, token)
+    return {
+        "authenticated": True,
+        "user": user,
+        "quota": quota,
+        "plans": list(PLANS.values()),
+    }
 
 
 @app.post("/api/auth/register")

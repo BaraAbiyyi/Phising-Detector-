@@ -1033,6 +1033,20 @@ document.addEventListener("DOMContentLoaded", () => {
           <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">Daftar Akun</button>
         </div>
 
+        <div class="auth-google-section" id="authGoogleSection">
+          <div class="google-btn-mount" id="googleBtnMount"></div>
+          <button type="button" class="btn-google-fallback" id="btnGoogleFallback">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.56-5.15 3.56-8.66z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.1z"/>
+              <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.1c.95-2.84 3.6-4.95 6.72-4.95z"/>
+            </svg>
+            <span>Lanjutkan dengan Google</span>
+          </button>
+          <div class="auth-divider"><span>atau dengan email</span></div>
+        </div>
+
         <div class="auth-form-alert" id="authFormAlert" role="alert" hidden></div>
 
         <form class="auth-form" id="authLoginForm" novalidate>
@@ -1100,6 +1114,121 @@ document.addEventListener("DOMContentLoaded", () => {
 
     backdrop._switchTab = switchTab;
     backdrop._setAuthAlert = setAuthAlert;
+
+    const googleMount = backdrop.querySelector("#googleBtnMount");
+    const googleFallbackBtn = backdrop.querySelector("#btnGoogleFallback");
+
+    let googleAuthConfig = null;
+    let googleScriptPromise = null;
+
+    function loadGoogleGsiScript() {
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        return Promise.resolve();
+      }
+      if (googleScriptPromise) return googleScriptPromise;
+      googleScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => resolve();
+        script.onerror = () => {
+          googleScriptPromise = null;
+          reject(new Error("Gagal memuat Google Sign-In."));
+        };
+        document.head.appendChild(script);
+      });
+      return googleScriptPromise;
+    }
+
+    async function handleGoogleCredential(response) {
+      if (!response || !response.credential) {
+        setAuthAlert("Login Google dibatalkan atau token tidak diterima.");
+        return;
+      }
+      setAuthAlert("");
+      try {
+        const resp = await fetch("/api/auth/google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ credential: response.credential }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          setAuthAlert(data.detail || "Gagal masuk dengan akun Google.");
+          return;
+        }
+        authState = {
+          authenticated: true,
+          user: data.user,
+          quota: data.quota,
+        };
+        closeAuthModal();
+        renderAuthAndQuota();
+        if (errorBox && !errorBox.hidden && authState.quota && (authState.quota.unlimited || authState.quota.remaining > 0)) {
+          clearFeedback();
+        }
+        if (pendingPlanAfterAuth) {
+          const planToActivate = pendingPlanAfterAuth;
+          pendingPlanAfterAuth = null;
+          await activatePlan(planToActivate);
+        }
+      } catch {
+        setAuthAlert("Gagal terhubung ke server untuk login Google.");
+      }
+    }
+
+    async function initGoogleButton() {
+      try {
+        if (!googleAuthConfig) {
+          const cfgResp = await fetch("/api/auth/config", { credentials: "same-origin" });
+          if (cfgResp.ok) {
+            googleAuthConfig = await cfgResp.json();
+          }
+        }
+        if (!googleAuthConfig || !googleAuthConfig.google_enabled || !googleAuthConfig.google_client_id) {
+          return;
+        }
+        await loadGoogleGsiScript();
+        if (window.google && window.google.accounts && window.google.accounts.id && googleMount) {
+          window.google.accounts.id.initialize({
+            client_id: googleAuthConfig.google_client_id,
+            callback: handleGoogleCredential,
+          });
+          googleMount.innerHTML = "";
+          window.google.accounts.id.renderButton(googleMount, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            text: "continue_with",
+            shape: "rectangular",
+            width: 366,
+            locale: "id",
+          });
+          if (googleFallbackBtn) googleFallbackBtn.hidden = true;
+        }
+      } catch {
+        // Keep fallback button visible if Google script is blocked
+      }
+    }
+
+    if (googleFallbackBtn) {
+      googleFallbackBtn.addEventListener("click", async () => {
+        setAuthAlert("");
+        await initGoogleButton();
+        if (!googleAuthConfig || !googleAuthConfig.google_enabled) {
+          setAuthAlert(
+            "Login Google belum aktif di server. Tambahkan GOOGLE_CLIENT_ID dari Google Cloud Console ke file .env lalu restart server."
+          );
+        } else if (window.google && window.google.accounts && window.google.accounts.id) {
+          window.google.accounts.id.prompt();
+        }
+      });
+    }
+
+    backdrop._initGoogleButton = initGoogleButton;
+    initGoogleButton();
 
     tabs.forEach((tab) => {
       tab.addEventListener("click", () => switchTab(tab.getAttribute("data-auth-tab")));
